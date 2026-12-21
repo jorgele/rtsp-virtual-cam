@@ -52,7 +52,7 @@ namespace rvc
     struct CameraSettings
     {
         // Identidad
-        std::string name = "Camara IP";   // nombre que ve Windows (UTF-8)
+        std::string name = "IP camera";   // nombre que ve Windows (UTF-8)
         bool enabled = true;
 
         // Modo simple
@@ -83,9 +83,9 @@ namespace rvc
     struct BrandTemplate
     {
         const char* id;
-        const char* displayName;  // UTF-8
+        const char* displayName;  // en inglés; se muestra con Tr()
         const char* pathTemplate; // con marcadores, ver ExpandPlaceholders
-        const char* notes;        // UTF-8
+        const char* notes;        // en inglés; se muestra con Tr()
     };
 
     // Lista de marcas conocidas. La última es "generica" (ruta manual).
@@ -101,11 +101,12 @@ namespace rvc
     const std::vector<Resolution>& GetResolutions();
 
     // Reemplaza marcadores en una plantilla de ruta:
-    //   {canal}   -> 1, 2, ...          {canal2} -> 01, 02, ...
+    //   {channel} -> 1, 2, ...          {channel2} -> 01, 02, ...
     //   {sub}     -> 0 principal / 1 secundario
     //   {sub1}    -> 1 principal / 2 secundario
-    //   {calidad} -> main / sub
-    //   {usuario} {clave} -> credenciales codificadas para URL
+    //   {quality} -> main / sub
+    //   {user} {password} -> credenciales codificadas para URL
+    // También acepta los nombres en español de versiones anteriores ({canal}, {clave}, ...).
     std::string ExpandPlaceholders(const std::string& tmpl, const CameraSettings& s);
 
     // Codifica caracteres reservados para usar en una URL (RFC 3986).

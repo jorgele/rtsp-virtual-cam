@@ -12,6 +12,8 @@
 #include "resource.h"
 #include "PreviewWindow.h"
 #include "Registration.h"
+#include "UiText.h"
+#include "DevSnapshot.h"
 
 #include "../common/CameraSettings.h"
 #include "../common/GstApi.h"
@@ -28,6 +30,7 @@
 
 using rvc::Utf8ToWide;
 using rvc::WideToUtf8;
+using ui::T;
 
 namespace
 {
@@ -95,7 +98,7 @@ namespace
 
     void ShowError(HWND owner, const std::wstring& text)
     {
-        MessageBoxW(owner, text.c_str(), L"RTSP Virtual Cam", MB_OK | MB_ICONERROR);
+        ui::Message(owner, text, MB_OK | MB_ICONERROR);
     }
 
     std::string CurrentGstBinDir()
@@ -188,7 +191,7 @@ namespace
     std::wstring Permille(int v)
     {
         wchar_t buf[32];
-        swprintf_s(buf, L"%d,%d %%", v / 10, v % 10);
+        swprintf_s(buf, L"%d%c%d %%", v / 10, (wchar_t)rvc::DecimalSeparator(), v % 10);
         return buf;
     }
 
@@ -200,9 +203,10 @@ namespace
             SetDlgItemTextW(dlg, sp.id + IDC_VALUE_OFFSET, text.c_str());
         }
         std::wstring crop = (a.cropLeft || a.cropRight || a.cropTop || a.cropBottom)
-                                ? L"Izq. " + Permille(a.cropLeft) + L"   Der. " + Permille(a.cropRight) + L"   Arr. " +
-                                      Permille(a.cropTop) + L"   Ab. " + Permille(a.cropBottom)
-                                : L"Sin recorte";
+                                ? T("Left {0}   Right {1}   Top {2}   Bottom {3}",
+                                    { WideToUtf8(Permille(a.cropLeft)), WideToUtf8(Permille(a.cropRight)),
+                                      WideToUtf8(Permille(a.cropTop)), WideToUtf8(Permille(a.cropBottom)) })
+                                : T("No crop");
         SetDlgItemTextW(dlg, IDC_CROP_INFO, crop.c_str());
     }
 
@@ -280,10 +284,11 @@ namespace
                 SendDlgItemMessageW(dlg, sp.id, TBM_SETRANGEMAX, FALSE, sp.max);
                 SendDlgItemMessageW(dlg, sp.id, TBM_SETPAGESIZE, 0, (sp.max - sp.min) / 20);
             }
-            ComboAdd(dlg, IDC_ROTATION, L"No");
-            ComboAdd(dlg, IDC_ROTATION, L"90° a la derecha");
+            ui::LocalizeDialog(dlg);
+            ComboAdd(dlg, IDC_ROTATION, T("None"));
+            ComboAdd(dlg, IDC_ROTATION, T("90° clockwise"));
             ComboAdd(dlg, IDC_ROTATION, L"180°");
-            ComboAdd(dlg, IDC_ROTATION, L"90° a la izquierda");
+            ComboAdd(dlg, IDC_ROTATION, T("90° counterclockwise"));
             CheckDlgButton(dlg, IDC_CROP_SHOW, BST_CHECKED);
             CheckDlgButton(dlg, IDC_CROP_ASPECT, BST_CHECKED);
             WriteImageControls(dlg, data->adjust);
@@ -357,9 +362,9 @@ namespace
         const rvc::BrandTemplate* brand = rvc::FindBrand(s.brand);
         bool generic = s.brand == "generic";
         EnableWindow(GetDlgItem(dlg, IDC_PATH), !expert && generic);
-        SetDlgItemTextW(dlg, IDC_BRAND_NOTE, brand ? Utf8ToWide(brand->notes).c_str() : L"");
+        SetDlgItemTextW(dlg, IDC_BRAND_NOTE, brand ? T(brand->notes).c_str() : L"");
 
-        std::wstring url = expert ? L"Modo experto: se usa el pipeline tal cual, más la salida a la cámara virtual."
+        std::wstring url = expert ? T("Expert mode: the pipeline is used as is, plus the output to the virtual camera.")
                                   : L"URL: " + Utf8ToWide(rvc::BuildDisplayUrl(s));
         SetDlgItemTextW(dlg, IDC_URL_PREVIEW, url.c_str());
     }
@@ -373,24 +378,25 @@ namespace
             auto* data = reinterpret_cast<CameraDialogData*>(lp);
             SetWindowLongPtrW(dlg, DWLP_USER, (LONG_PTR)data);
             const rvc::CameraSettings& s = data->settings;
-            SetWindowTextW(dlg, data->isNew ? L"Nueva cámara" : L"Editar cámara");
+            ui::LocalizeDialog(dlg);
+            SetWindowTextW(dlg, data->isNew ? T("New camera").c_str() : T("Edit camera").c_str());
 
             const auto& brands = rvc::GetBrandTemplates();
             int brandIndex = 0;
             for (size_t i = 0; i < brands.size(); i++)
             {
-                ComboAdd(dlg, IDC_BRAND, Utf8ToWide(brands[i].displayName));
+                ComboAdd(dlg, IDC_BRAND, T(brands[i].displayName));
                 if (s.brand == brands[i].id)
                     brandIndex = (int)i;
             }
             ComboSetSel(dlg, IDC_BRAND, brandIndex);
-            ComboAdd(dlg, IDC_QUALITY, L"Principal (máxima calidad)");
-            ComboAdd(dlg, IDC_QUALITY, L"Secundario (substream, menor carga)");
+            ComboAdd(dlg, IDC_QUALITY, T("Main (best quality)"));
+            ComboAdd(dlg, IDC_QUALITY, T("Secondary (substream, lower load)"));
             ComboSetSel(dlg, IDC_QUALITY, s.stream);
             ComboAdd(dlg, IDC_TRANSPORT, L"TCP");
             ComboAdd(dlg, IDC_TRANSPORT, L"UDP");
             ComboSetSel(dlg, IDC_TRANSPORT, s.useTcp ? 0 : 1);
-            ComboAdd(dlg, IDC_DECODER, L"Automático");
+            ComboAdd(dlg, IDC_DECODER, T("Automatic"));
             ComboAdd(dlg, IDC_DECODER, L"H.264");
             ComboAdd(dlg, IDC_DECODER, L"H.265");
             ComboSetSel(dlg, IDC_DECODER, DecoderToCombo(s.decoder));
@@ -425,7 +431,7 @@ namespace
             SetDlgItemTextW(dlg, IDC_PIPELINE, Utf8ToWide(s.expertPipeline).c_str());
             SetDlgItemInt(dlg, IDC_LATENCY, s.latencyMs, FALSE);
             SendDlgItemMessageW(dlg, IDC_HOST, EM_SETCUEBANNER, TRUE, (LPARAM)L"192.168.1.64");
-            SendDlgItemMessageW(dlg, IDC_PATH, EM_SETCUEBANNER, TRUE, (LPARAM)L"/live/ch{canal}_{sub}");
+            SendDlgItemMessageW(dlg, IDC_PATH, EM_SETCUEBANNER, TRUE, (LPARAM)L"/live/ch{channel}_{sub}");
             UpdateCameraDialog(dlg);
             return TRUE;
         }
@@ -471,7 +477,7 @@ namespace
                 img.settings = s;
                 img.adjust = s.image;
                 img.original = s.image;
-                if (DialogBoxParamW(g_instance, MAKEINTRESOURCEW(IDD_IMAGE), dlg, ImageDialogProc, (LPARAM)&img) == IDOK)
+                if (ui::ShowDialog(g_instance, IDD_IMAGE, dlg, ImageDialogProc, (LPARAM)&img) == IDOK)
                 {
                     auto* data = reinterpret_cast<CameraDialogData*>(GetWindowLongPtrW(dlg, DWLP_USER));
                     data->settings.image = img.adjust;
@@ -525,11 +531,11 @@ namespace
             item.iItem = row;
             item.pszText = name.data();
             ListView_InsertItem(list, &item);
-            std::wstring origin = s.expertMode ? L"Pipeline experto" : Utf8ToWide(rvc::BuildDisplayUrl(s));
+            std::wstring origin = s.expertMode ? T("Expert pipeline") : Utf8ToWide(rvc::BuildDisplayUrl(s));
             ListView_SetItemText(list, row, 1, origin.data());
             std::wstring res = std::to_wstring(s.width) + L"x" + std::to_wstring(s.height) + L" @ " + std::to_wstring(s.fps);
             ListView_SetItemText(list, row, 2, res.data());
-            std::wstring state = s.enabled ? L"Activada" : L"Desactivada";
+            std::wstring state = s.enabled ? T("Enabled") : T("Disabled");
             ListView_SetItemText(list, row, 3, state.data());
             row++;
         }
@@ -558,8 +564,8 @@ namespace
         if (saved.empty() && !found.empty())
             rvc::SaveGStreamerBinDir(found); // así el servicio de cámaras lo encuentra sin depender de PATH
         std::wstring text = found.empty()
-                                ? L"No se encontró GStreamer. Vuelva a ejecutar el instalador de RTSP Virtual Cam."
-                                : L"Usando: " + Utf8ToWide(found);
+                                ? T("GStreamer not found. Run the RTSP Virtual Cam installer again.")
+                                : T("Using: {0}", { found });
         SetDlgItemTextW(dlg, IDC_GST_STATUS, text.c_str());
     }
 
@@ -602,13 +608,13 @@ namespace
         int slot = FreeSlot();
         if (slot < 0)
         {
-            ShowError(dlg, L"Se alcanzó el máximo de cámaras.");
+            ShowError(dlg, T("The maximum number of cameras has been reached."));
             return;
         }
         CameraDialogData data;
         data.isNew = true;
-        data.settings.name = "Cámara IP " + std::to_string(slot + 1);
-        if (DialogBoxParamW(g_instance, MAKEINTRESOURCEW(IDD_CAMERA), dlg, CameraDialogProc, (LPARAM)&data) == IDOK)
+        data.settings.name = rvc::Tr("IP camera {0}", { std::to_string(slot + 1) });
+        if (ui::ShowDialog(g_instance, IDD_CAMERA, dlg, CameraDialogProc, (LPARAM)&data) == IDOK)
         {
             SaveAndRegister(dlg, slot, data.settings, nullptr);
             RefreshList(dlg);
@@ -624,12 +630,12 @@ namespace
         data.isNew = false;
         rvc::LoadCamera(slot, data.settings);
         rvc::CameraSettings previous = data.settings;
-        if (DialogBoxParamW(g_instance, MAKEINTRESOURCEW(IDD_CAMERA), dlg, CameraDialogProc, (LPARAM)&data) == IDOK)
+        if (ui::ShowDialog(g_instance, IDD_CAMERA, dlg, CameraDialogProc, (LPARAM)&data) == IDOK)
         {
             if (SaveAndRegister(dlg, slot, data.settings, &previous))
             {
-                MessageBoxW(dlg, L"Cambios guardados. Si una aplicación estaba usando esta cámara, ciérrela y vuelva a abrirla para aplicar los cambios.",
-                            L"RTSP Virtual Cam", MB_OK | MB_ICONINFORMATION);
+                ui::Message(dlg, T("Changes saved. If an app was using this camera, close it and open it again to apply the changes."),
+                            MB_OK | MB_ICONINFORMATION);
             }
             RefreshList(dlg);
         }
@@ -642,8 +648,7 @@ namespace
             return;
         rvc::CameraSettings s;
         rvc::LoadCamera(slot, s);
-        std::wstring q = L"¿Eliminar la cámara \"" + Utf8ToWide(s.name) + L"\"?";
-        if (MessageBoxW(dlg, q.c_str(), L"RTSP Virtual Cam", MB_YESNO | MB_ICONQUESTION) != IDYES)
+        if (ui::Message(dlg, T("Delete the camera \"{0}\"?", { s.name }), MB_YESNO | MB_ICONQUESTION) != IDYES)
             return;
         std::wstring err;
         reg::Unregister(slot, Utf8ToWide(s.name), err);
@@ -689,7 +694,8 @@ namespace
     {
         BROWSEINFOW bi{};
         bi.hwndOwner = dlg;
-        bi.lpszTitle = L"Seleccione la carpeta \"bin\" de GStreamer (contiene gstreamer-1.0-0.dll)";
+        std::wstring title = T("Select the GStreamer \"bin\" folder (it contains gstreamer-1.0-0.dll)");
+        bi.lpszTitle = title.c_str();
         bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
         PIDLIST_ABSOLUTE pidl = SHBrowseForFolderW(&bi);
         if (!pidl)
@@ -699,12 +705,12 @@ namespace
         {
             std::wstring dll = std::wstring(path) + L"\\gstreamer-1.0-0.dll";
             if (GetFileAttributesW(dll.c_str()) == INVALID_FILE_ATTRIBUTES)
-                ShowError(dlg, L"Esa carpeta no contiene gstreamer-1.0-0.dll.");
+                ShowError(dlg, T("That folder does not contain gstreamer-1.0-0.dll."));
             else
             {
                 rvc::SaveGStreamerBinDir(WideToUtf8(path));
-                MessageBoxW(dlg, L"Carpeta guardada. Cierre y vuelva a abrir esta ventana, y las aplicaciones que usen las cámaras, para aplicar el cambio.",
-                            L"RTSP Virtual Cam", MB_OK | MB_ICONINFORMATION);
+                ui::Message(dlg, T("Folder saved. Close and reopen this window, and the apps that use the cameras, to apply the change."),
+                            MB_OK | MB_ICONINFORMATION);
             }
         }
         CoTaskMemFree(pidl);
@@ -717,26 +723,27 @@ namespace
         {
         case WM_INITDIALOG:
         {
+            ui::LocalizeDialog(dlg);
             HWND list = GetDlgItem(dlg, IDC_LIST);
             ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
             RECT rc;
             GetClientRect(list, &rc);
             int w = rc.right;
-            struct { const wchar_t* title; int width; } cols[] = {
-                { L"Nombre", w * 22 / 100 }, { L"Origen", w * 48 / 100 }, { L"Salida", w * 17 / 100 }, { L"Estado", w * 13 / 100 - 4 },
+            struct { std::wstring title; int width; } cols[] = {
+                { T("Name"), w * 22 / 100 }, { T("Source"), w * 48 / 100 }, { T("Output"), w * 17 / 100 }, { T("Status"), w * 13 / 100 - 4 },
             };
             for (int i = 0; i < 4; i++)
             {
                 LVCOLUMNW c{};
                 c.mask = LVCF_TEXT | LVCF_WIDTH;
-                c.pszText = const_cast<wchar_t*>(cols[i].title);
+                c.pszText = cols[i].title.data();
                 c.cx = cols[i].width;
                 ListView_InsertColumn(list, i, &c);
             }
             RefreshList(dlg);
             RefreshGstStatus(dlg);
             if (!reg::IsSupported())
-                ShowError(dlg, L"Este Windows no soporta cámaras virtuales de Media Foundation. Se necesita Windows 11.");
+                ShowError(dlg, T("This version of Windows does not support Media Foundation virtual cameras. Windows 11 is required."));
             return TRUE;
         }
         case WM_NOTIFY:
@@ -768,7 +775,7 @@ namespace
             }
             case IDC_REREGISTER:
                 if (RegisterAll(dlg) == 0)
-                    MessageBoxW(dlg, L"Cámaras registradas nuevamente.", L"RTSP Virtual Cam", MB_OK | MB_ICONINFORMATION);
+                    ui::Message(dlg, T("Cameras registered again."), MB_OK | MB_ICONINFORMATION);
                 return TRUE;
             case IDC_GST_BROWSE: OnBrowseGst(dlg); return TRUE;
             case IDC_OPEN_LOGS:
@@ -793,8 +800,18 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR cmdLine, int)
     rvc::SetLogFile(rvc::GetLogDirectory() + "\\config.log");
 
     std::wstring cmd = cmdLine ? cmdLine : L"";
+    size_t snap = cmd.find(L"/dev-snapshot=");
+    ui::InitLanguage(cmd, snap == std::wstring::npos);
     int exitCode = 0;
-    if (cmd.find(L"/unregister-all") != std::wstring::npos)
+    if (snap != std::wstring::npos)
+    {
+        INITCOMMONCONTROLSEX icc{ sizeof(icc), ICC_LISTVIEW_CLASSES | ICC_STANDARD_CLASSES | ICC_BAR_CLASSES };
+        InitCommonControlsEx(&icc);
+        std::wstring dir = cmd.substr(snap + 14);
+        dir = dir.substr(0, dir.find(L' '));
+        exitCode = dev::Snapshot(instance, dir);
+    }
+    else if (cmd.find(L"/unregister-all") != std::wstring::npos)
     {
         exitCode = UnregisterAll();
     }
@@ -819,7 +836,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR cmdLine, int)
     {
         INITCOMMONCONTROLSEX icc{ sizeof(icc), ICC_LISTVIEW_CLASSES | ICC_STANDARD_CLASSES | ICC_BAR_CLASSES };
         InitCommonControlsEx(&icc);
-        DialogBoxParamW(instance, MAKEINTRESOURCEW(IDD_MAIN), nullptr, MainDialogProc, 0);
+        ui::ShowDialog(instance, IDD_MAIN, nullptr, MainDialogProc, 0);
     }
 
     MFShutdown();

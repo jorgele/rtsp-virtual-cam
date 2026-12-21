@@ -1,4 +1,5 @@
 #include "Registration.h"
+#include "UiText.h"
 
 #include "../common/WinUtil.h"
 
@@ -42,7 +43,7 @@ namespace reg
                     text.pop_back();
             }
             if (hr == E_ACCESSDENIED)
-                text += L"\nVerifique que la carpeta de instalación sea accesible para los servicios de Windows (no use una carpeta dentro de su perfil de usuario).";
+                text += L"\n" + ui::T("Check that the installation folder is accessible to Windows services (do not use a folder inside your user profile).");
             return text;
         }
 
@@ -66,7 +67,7 @@ namespace reg
     {
         if (!IsSupported())
         {
-            error = L"Este Windows no permite cámaras virtuales de Media Foundation (se necesita Windows 11).";
+            error = ui::T("This version of Windows does not support Media Foundation virtual cameras. Windows 11 is required.");
             return false;
         }
         ComPtr<IMFVirtualCamera> camera;
@@ -75,7 +76,7 @@ namespace reg
             hr = camera->Start(nullptr);
         if (FAILED(hr))
         {
-            error = L"No se pudo registrar la cámara: " + HrText(hr);
+            error = ui::T("Could not register the camera: {0}", { rvc::WideToUtf8(HrText(hr)) });
             return false;
         }
         // No se llama a Shutdown: con duración "System" la cámara queda registrada al liberar el objeto.
@@ -92,7 +93,7 @@ namespace reg
             hr = camera->Remove();
         if (FAILED(hr))
         {
-            error = L"No se pudo quitar la cámara: " + HrText(hr);
+            error = ui::T("Could not remove the camera: {0}", { rvc::WideToUtf8(HrText(hr)) });
             return false;
         }
         return true;

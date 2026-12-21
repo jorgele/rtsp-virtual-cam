@@ -1,47 +1,46 @@
 # RTSP Virtual Cam
 
-Usa cualquier cámara de seguridad IP (RTSP) como **cámara web de Windows**, sin OBS.
-La cámara aparece en Teams, Zoom, Google Meet, Discord, la app Cámara, el navegador, etc.,
-igual que una webcam USB.
+*English · [Español](README.es.md)*
 
-- **Sin driver de kernel**: usa la API oficial de cámaras virtuales de Windows 11
-  (`MFCreateVirtualCamera`), así que no hace falta firmar drivers.
-- **Baja latencia**: recibe el video con GStreamer (`rtspsrc latency=0`, decodificación con FFmpeg)
-  y siempre entrega el cuadro más nuevo, sin colas.
-- **Siempre disponible**: las cámaras quedan registradas en Windows aunque esta app esté cerrada.
-  La conexión RTSP se abre solo cuando una aplicación usa la cámara.
-- **Se reconecta sola**: si la cámara IP se corta, se muestra una imagen "Sin señal" y se reintenta.
-- **Modo simple** (marca, IP, canal, calidad, usuario y contraseña) y **modo experto**
-  (el mismo pipeline de GStreamer que usa el plugin obs-gstreamer).
-- Hasta 8 cámaras virtuales.
+Use any IP security camera (RTSP) as a **Windows webcam**, without OBS or any other program running.
+The camera shows up in Teams, Zoom, Google Meet, Discord, the Camera app, web browsers, etc.,
+just like a USB webcam.
 
-## Requisitos
+- **No kernel driver**: uses the official Windows 11 virtual camera API
+  (`MFCreateVirtualCamera`), so no driver signing is needed.
+- **Low latency**: receives video with GStreamer (`rtspsrc latency=0`, FFmpeg decoding) and
+  always delivers the newest frame, with no queues.
+- **Always available**: the cameras stay registered in Windows even when this app is closed.
+  The RTSP connection is opened only while an application uses the camera.
+- **Reconnects by itself**: if the IP camera drops, a "No signal" image is shown and it retries.
+- **Image adjustments** with live preview: crop (drag a box on the preview), fisheye correction,
+  zoom, brightness, contrast, saturation, rotation and mirror.
+- **Simple mode** (brand, IP, channel, quality, user and password) and **expert mode**
+  (the same GStreamer pipeline used by the obs-gstreamer plugin).
+- Up to 8 virtual cameras.
+- In 8 languages: English, Chinese, Hindi, Spanish, French, Arabic, Portuguese and German
+  (follows the Windows language).
 
-1. **Windows 11** (build 22000 o posterior), 64 bits.
-2. Nada más: el instalador incluye GStreamer (subconjunto LGPL, ver THIRD_PARTY_NOTICES.md).
+## Requirements
 
-## Instalación
+1. **Windows 11** (build 22000 or later), 64-bit.
+2. Nothing else: the installer includes GStreamer (LGPL subset, see THIRD_PARTY_NOTICES.md).
 
-Guía para usuarios sin conocimientos técnicos: [GUIA-USUARIO.md](GUIA-USUARIO.md).
-Cómo generar el instalador: [INSTALACION-WINDOWS.md](INSTALACION-WINDOWS.md).
+## Installation
 
+1. Download `RtspVirtualCam-x.y.z-setup.exe` from *Releases*.
+2. Run it. When it finishes, **RTSP Virtual Cam - Settings** opens.
+3. Click **Add...**, fill in the camera details and click **Test (preview)**.
+4. Click **Save**. The camera now appears in Windows with the name you chose.
 
-1. Descargue `RtspVirtualCam-x.y.z-setup.exe` desde *Releases* o desde los artefactos de
-   *Actions*.
-2. Ejecútelo. Al terminar se abre **RTSP Virtual Cam - Configuración**.
-3. Pulse **Agregar...**, complete los datos de la cámara y pulse **Probar** para ver la vista previa.
-4. Pulse **Guardar**. La cámara ya aparece en Windows con el nombre elegido.
+To uninstall: **Windows Settings → Apps → RTSP Virtual Cam → Uninstall**.
 
-> Versión portable (zip): descomprima, haga clic derecho en `install.ps1` y ejecútelo con
-> PowerShell como administrador. La DLL se copia a `C:\Program Files\RtspVirtualCam`, porque los
-> servicios de Windows no pueden leerla dentro del perfil del usuario.
+## Simple mode: URL by brand
 
-## Modo simple: URL por marca
-
-| Marca | Ruta generada (canal 1) |
+| Brand | Generated path (channel 1) |
 |---|---|
-| Hikvision / HiLook / Annke | `/Streaming/Channels/101` (principal), `/102` (secundario) |
-| Hikvision antiguo / Ezviz | `/h264/ch1/main/av_stream` |
+| Hikvision / HiLook / Annke | `/Streaming/Channels/101` (main), `/102` (secondary) |
+| Old Hikvision / Ezviz | `/h264/ch1/main/av_stream` |
 | Dahua / Amcrest / Imou / Lorex | `/cam/realmonitor?channel=1&subtype=0` |
 | Reolink | `/h264Preview_01_main` |
 | Uniview | `/unicast/c1/s0/live` |
@@ -49,69 +48,60 @@ Cómo generar el instalador: [INSTALACION-WINDOWS.md](INSTALACION-WINDOWS.md).
 | Axis | `/axis-media/media.amp?camera=1` |
 | Foscam | `/videoMain` |
 | XMEye / Xiongmai | `/user=...&password=...&channel=1&stream=0.sdp?real_stream` |
-| Genérica | Ruta propia con marcadores `{canal}` `{canal2}` `{sub}` `{sub1}` `{calidad}` `{usuario}` `{clave}` |
+| Generic | Your own path with placeholders `{channel}` `{channel2}` `{sub}` `{sub1}` `{quality}` `{user}` `{password}` |
 
-El usuario y la contraseña se envían a `rtspsrc` como `user-id`/`user-pw`, así que caracteres
-como `@`, `#` o `:` en la contraseña no rompen la URL. La contraseña se guarda cifrada con DPAPI.
+The user name and password are passed to `rtspsrc` as `user-id`/`user-pw`, so characters such as
+`@`, `#` or `:` in the password do not break the URL. The password is stored encrypted with DPAPI.
 
-## Modo experto
+## Expert mode
 
-Pegue el pipeline tal como lo usa en OBS con obs-gstreamer, terminando en `! video.`:
-
-```
-rtspsrc location=rtsp://admin:clave@192.168.1.64:554/Streaming/Channels/101 latency=0 ! rtph264depay ! h264parse ! avdec_h264 ! video.
-```
-
-El programa agrega al final la conversión al tamaño de salida y la entrega a la cámara virtual.
-Si el pipeline usa `audio.`, ese audio se descarta: por ahora solo hay video.
-Si no termina en `video.`, la salida del último elemento se conecta automáticamente.
-
-## Latencia: consejos
-
-- Lo esperable es **100 a 300 ms** de punta a punta. Gran parte la agrega el codificador de la
-  cámara.
-- En la configuración de la cámara IP: desactive los *B-frames* / *Smart Codec* / *H.264+*, use un
-  intervalo de I-frame corto (por ejemplo igual a los fps) y *bitrate* constante.
-- "Latencia (ms)" en 0 da el mínimo retardo. Si ve cortes o artefactos en Wi-Fi, súbala a 50–200.
-- El substream consume menos red y CPU. Use el principal solo si necesita 1080p o más.
-- La decodificación es por CPU (FFmpeg). No se incluyen plugins de GPU: se cargarían dentro del
-  servicio de cámaras de Windows, y con algunos drivers lo cuelgan.
-
-## Solución de problemas
-
-- **La cámara no aparece**: abra la configuración y pulse **Volver a registrar todas**.
-- **Imagen "Sin señal"**: use **Vista previa** en la configuración para ver el error (por
-  ejemplo "Unauthorized" significa usuario o clave incorrectos).
-- **"No se encontró GStreamer"**: vuelva a ejecutar el instalador (incluye GStreamer en
-  `C:\Program Files\RtspVirtualCam\gstreamer`).
-- **Logs**: `C:\ProgramData\RtspVirtualCam\logs` (botón **Abrir carpeta de logs**).
-  El archivo `vcam-svchost.exe.log` corresponde al servicio de cámaras de Windows.
-- Después de editar una cámara, cierre y vuelva a abrir la aplicación que la estaba usando.
-
-## Cómo funciona
+Paste the pipeline as you use it in OBS with obs-gstreamer, ending in `! video.`:
 
 ```
-Cámara IP --RTSP--> GStreamer (rtspsrc ! decodebin ! NV12) --> ImageProcessor --> RtspVCam.dll (media source MF)
-                                                                    |
-                                Windows Frame Server <--------------+
-                                         |
-                     Teams / Zoom / Chrome / Cámara ...
+rtspsrc location=rtsp://admin:password@192.168.1.64:554/Streaming/Channels/101 latency=0 ! rtph264depay ! h264parse ! avdec_h264 ! video.
 ```
 
-- `vcam/`: `RtspVCam.dll`, servidor COM con un CLSID por cámara. El servicio *Windows Camera
-  Frame Server* lo carga y la DLL entrega cuadros NV12 o RGB32.
-- `common/`: construcción de URL y pipelines, carga dinámica de GStreamer (no hace falta el SDK
-  para compilar), receptor RTSP con reconexión y conversiones de color.
-- `common/ImageProcessor`: recorte, ojo de pez, zoom, giro, espejo, escalado al tamaño de salida
-  y brillo/contraste/saturación en una sola pasada con una tabla precalculada. El log del servicio
-  muestra cuánto tarda por cuadro ("Procesamiento de imagen: ... ms").
-- `config/`: `RtspCamConfig.exe`, que guarda la configuración en `HKLM\SOFTWARE\RtspVirtualCam`,
-  registra las cámaras con `MFCreateVirtualCamera` y ofrece vista previa.
-- `installer/`: instalador Inno Setup y scripts de la versión portable.
+The program appends the conversion and delivery to the virtual camera. Audio is discarded.
 
-## Compilar
+## Latency tips
 
-Requisitos: Visual Studio 2022 con el SDK de Windows 11 y CMake 3.21 o posterior.
+- Expect **100 to 300 ms** end to end; much of it comes from the camera's encoder.
+- On the IP camera: disable *B-frames* / *Smart Codec* / *H.264+*, use a short I-frame interval
+  (e.g. equal to the fps) and constant bitrate.
+- "Latency (ms)" at 0 gives the minimum delay. On Wi-Fi, raise it to 50–200 if you see glitches.
+- Decoding runs on the CPU (FFmpeg). GPU plugins are not included: they would load inside the
+  Windows camera service, and some drivers hang it.
+
+## Troubleshooting
+
+- **The camera does not appear**: open the settings and click **Re-register all**.
+- **"No signal" image**: use **Preview** in the settings to see the error ("Unauthorized" means a
+  wrong user name or password).
+- **Logs**: `C:\ProgramData\RtspVirtualCam\logs` (**Open logs folder** button).
+  `vcam-svchost.exe.log` belongs to the Windows camera service.
+- After editing a camera, close and reopen the application that was using it.
+
+## How it works
+
+```
+IP camera --RTSP--> GStreamer (rtspsrc ! decodebin ! NV12) --> ImageProcessor --> RtspVCam.dll (MF media source)
+                                                                                     |
+                                              Windows Frame Server <-----------------+
+                                                       |
+                                   Teams / Zoom / Chrome / Camera ...
+```
+
+- `vcam/`: `RtspVCam.dll`, a COM server with one CLSID per camera, loaded by the *Windows Camera
+  Frame Server* service.
+- `common/`: URL and pipeline building, dynamic loading of GStreamer, RTSP receiver with
+  reconnection, image processing and translations (`Lang.cpp`, `Translations.inc`).
+- `config/`: `RtspCamConfig.exe`, which stores the settings in `HKLM\SOFTWARE\RtspVirtualCam`,
+  registers the cameras with `MFCreateVirtualCamera` and offers a preview.
+- `installer/`: Inno Setup installer and portable-version scripts.
+
+## Building
+
+Requirements: Visual Studio 2022 with the Windows 11 SDK, and CMake 3.21 or later.
 
 ```
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
@@ -119,25 +109,36 @@ cmake --build build --config Release
 ctest --test-dir build -C Release
 ```
 
-En Linux se compilan y prueban las partes portables, incluido el receptor RTSP contra un servidor
-de prueba:
+On Linux the portable parts are built and tested, including the RTSP receiver against a test server:
 
 ```
 cmake -S . -B build && cmake --build build && ctest --test-dir build
-bash tests/integration.sh build/receiver_test   # requiere GStreamer y python3-gi
+bash tests/integration.sh build/receiver_test   # needs GStreamer and python3-gi
+python3 tools/check-translations.py
 ```
 
-GitHub Actions compila todo en cada push, genera el instalador y lo adjunta a una *Release*
-cuando se publica un tag `v*`.
+GitHub Actions builds everything on every push and attaches the installer to a *Release* when a
+`v*` tag is pushed. Release binaries are built only there, never on a personal computer.
 
-## Limitaciones conocidas
+## Known limitations
 
-- Solo Windows 11. Windows 10 no tiene la API de cámaras virtuales.
-- Sin audio: un micrófono virtual requiere un driver de audio aparte.
-- Sin descubrimiento ONVIF automático, por ahora.
-- Algunas apps de escritorio antiguas basadas solo en DirectShow pueden no ver cámaras de
-  Media Foundation.
+- Windows 11 only. Windows 10 does not have the virtual camera API.
+- No audio.
+- No automatic ONVIF discovery yet.
 
-## Licencia
+## Code signing policy
 
-MIT. Ver [LICENSE](LICENSE) y [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by
+[SignPath Foundation](https://signpath.org/).
+
+## Privacy
+
+This program will not transfer any information to other networked systems unless specifically
+requested by the user or the person installing or operating it. It only connects to the IP cameras
+that the user configures.
+
+## License
+
+MIT. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -1,5 +1,6 @@
 #ifdef _WIN32
 #include "WinUtil.h"
+#include "Lang.h"
 
 #include <dpapi.h>
 #include <shlobj.h>
@@ -212,7 +213,7 @@ namespace rvc
         LSTATUS st = CreateKey(CameraKey(slot), &key);
         if (st != ERROR_SUCCESS)
         {
-            error = "No se pudo escribir la configuración (¿se ejecuta como administrador?). Código " + std::to_string(st);
+            error = Tr("Could not write the settings (is it running as administrator?). Code {0}", { std::to_string(st) });
             return false;
         }
         bool ok = true;
@@ -257,7 +258,7 @@ namespace rvc
         }
         RegCloseKey(key);
         if (!ok)
-            error = "Error al guardar algunos valores de la configuración.";
+            error = Tr("Error saving some settings values.");
         return ok;
     }
 
@@ -288,6 +289,49 @@ namespace rvc
         if (RegReadString(HKEY_LOCAL_MACHINE, kConfigKey, L"GStreamerBin", v))
             return WideToUtf8(v);
         return "";
+    }
+
+    namespace
+    {
+        Language FromLangId(LANGID id)
+        {
+            switch (PRIMARYLANGID(id))
+            {
+            case LANG_CHINESE: return Language::Chinese;
+            case LANG_HINDI: return Language::Hindi;
+            case LANG_SPANISH: return Language::Spanish;
+            case LANG_FRENCH: return Language::French;
+            case LANG_ARABIC: return Language::Arabic;
+            case LANG_PORTUGUESE: return Language::Portuguese;
+            case LANG_GERMAN: return Language::German;
+            default: return Language::English;
+            }
+        }
+    }
+
+    Language UserWindowsLanguage()
+    {
+        return FromLangId(GetUserDefaultUILanguage());
+    }
+
+    bool SaveLanguage(Language language)
+    {
+        HKEY key;
+        if (CreateKey(kConfigKey, &key) != ERROR_SUCCESS)
+            return false;
+        bool ok = WriteStr(key, L"Language", LanguageCode(language));
+        RegCloseKey(key);
+        return ok;
+    }
+
+    void ApplySavedLanguage()
+    {
+        std::wstring v;
+        Language lang = Language::English;
+        if (RegReadString(HKEY_LOCAL_MACHINE, kConfigKey, L"Language", v) && LanguageFromCode(WideToUtf8(v), lang))
+            SetLanguage(lang);
+        else
+            SetLanguage(FromLangId(GetSystemDefaultUILanguage()));
     }
 
     bool SaveGStreamerBinDir(const std::string& dir)

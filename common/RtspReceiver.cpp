@@ -1,4 +1,5 @@
 #include "RtspReceiver.h"
+#include "Lang.h"
 #include "GstApi.h"
 #include "Log.h"
 
@@ -134,7 +135,7 @@ namespace rvc
         if (m_thread.joinable())
             return;
         m_stop = false;
-        SetState(ReceiverState::Starting, "Iniciando...");
+        SetState(ReceiverState::Starting, Tr("Starting..."));
         m_thread = std::thread(&RtspReceiver::Run, this);
     }
 
@@ -231,8 +232,8 @@ namespace rvc
             return false;
         }
 
-        std::string where = m_settings.expertMode ? std::string("pipeline experto") : BuildDisplayUrl(m_settings);
-        SetState(ReceiverState::Starting, "Conectando a " + where);
+        std::string where = m_settings.expertMode ? std::string(Tr("Expert pipeline")) : BuildDisplayUrl(m_settings);
+        SetState(ReceiverState::Starting, Tr("Connecting to {0}", { where }));
 
         GError_* err = nullptr;
         std::string description = BuildPipeline(m_settings);
@@ -240,7 +241,7 @@ namespace rvc
         if (err)
         {
             // gst_parse_launch puede devolver un pipeline parcial además del error
-            std::string msg = std::string("Pipeline inválido: ") + (err->message ? err->message : "?");
+            std::string msg = Tr("Invalid pipeline: {0}", { err->message ? err->message : "?" });
             gst->g_error_free(err);
             if (pipeline)
                 gst->gst_object_unref(pipeline);
@@ -249,7 +250,7 @@ namespace rvc
         }
         if (!pipeline)
         {
-            SetState(ReceiverState::Error, "No se pudo crear el pipeline.");
+            SetState(ReceiverState::Error, Tr("Could not create the pipeline."));
             return false;
         }
 
@@ -260,7 +261,7 @@ namespace rvc
             if (sink) gst->gst_object_unref(sink);
             if (bus) gst->gst_object_unref(bus);
             gst->gst_object_unref(pipeline);
-            SetState(ReceiverState::Error, "El pipeline no tiene salida de video (appsink).");
+            SetState(ReceiverState::Error, Tr("The pipeline has no video output (appsink)."));
             return false;
         }
 
@@ -268,7 +269,7 @@ namespace rvc
         if (gst->gst_element_set_state(pipeline, GST_STATE_PLAYING_) == GST_STATE_CHANGE_FAILURE_)
         {
             // el detalle llega por el bus
-            SetState(ReceiverState::Error, "No se pudo iniciar el pipeline.");
+            SetState(ReceiverState::Error, Tr("Could not start the pipeline."));
         }
 
         auto started = Clock::now();
@@ -294,7 +295,7 @@ namespace rvc
                     if (!hadFrames)
                     {
                         hadFrames = true;
-                        SetState(ReceiverState::Playing, "Recibiendo video de " + where);
+                        SetState(ReceiverState::Playing, Tr("Receiving video from {0}", { where }));
                     }
                 }
                 gst->gst_mini_object_unref(sample);
@@ -321,7 +322,7 @@ namespace rvc
                 if (type == GST_MESSAGE_ERROR_)
                 {
                     gst->gst_message_parse_error(msg, &gerr, &debug);
-                    text = std::string("Error: ") + (gerr && gerr->message ? gerr->message : "desconocido");
+                    text = Tr("Error: {0}", { gerr && gerr->message ? gerr->message : Tr("unknown") });
                     if (debug)
                         Log("[%s] Detalle: %s", m_settings.name.c_str(), debug);
                     if (gerr) gst->g_error_free(gerr);
@@ -329,7 +330,7 @@ namespace rvc
                 }
                 else
                 {
-                    text = "La cámara cerró la transmisión.";
+                    text = Tr("The camera closed the stream.");
                 }
                 gst->gst_mini_object_unref(msg);
                 SetState(ReceiverState::Error, text);
@@ -339,12 +340,12 @@ namespace rvc
             auto now = Clock::now();
             if (!hadFrames && now - started > kFirstFrameTimeout)
             {
-                SetState(ReceiverState::Error, "Sin video tras 15 s (revise IP, ruta, usuario y contraseña).");
+                SetState(ReceiverState::Error, Tr("No video after 15 s (check IP, path, user and password)."));
                 break;
             }
             if (hadFrames && now - lastFrame > kStallTimeout)
             {
-                SetState(ReceiverState::Error, "Se cortó el video; reconectando.");
+                SetState(ReceiverState::Error, Tr("The video was cut off; reconnecting."));
                 break;
             }
         }

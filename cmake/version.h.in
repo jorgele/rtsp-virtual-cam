@@ -1,0 +1,6 @@
+// Generado por CMake a partir de cmake/version.h.in: no editar.
+#pragma once
+#define RVC_VERSION_MAJOR @PROJECT_VERSION_MAJOR@
+#define RVC_VERSION_MINOR @PROJECT_VERSION_MINOR@
+#define RVC_VERSION_PATCH @PROJECT_VERSION_PATCH@
+#define RVC_VERSION_STR "@PROJECT_VERSION@"

@@ -1,4 +1,5 @@
 #include "GstApi.h"
+#include "Lang.h"
 #include "Log.h"
 
 #include <iterator>
@@ -49,7 +50,7 @@ namespace rvc
 
         std::string LastLoadError()
         {
-            return "código " + std::to_string(GetLastError());
+            return Tr("code {0}", { std::to_string(GetLastError()) });
         }
 
         void PrepareEnvironment(const std::string& binDir)
@@ -115,7 +116,7 @@ namespace rvc
             fn = reinterpret_cast<T>(Sym(lib, name));
             if (!fn)
             {
-                error = std::string("Falta la función ") + name + " en GStreamer (¿versión demasiado vieja?).";
+                error = Tr("Missing function {0} in GStreamer (version too old?).", { name });
                 return false;
             }
             return true;
@@ -129,7 +130,7 @@ namespace rvc
                 binDir = FindGStreamerBinDir();
             if (binDir.empty())
             {
-                g_error = "No se encontró GStreamer. Vuelva a ejecutar el instalador de RTSP Virtual Cam.";
+                g_error = Tr("GStreamer not found. Run the RTSP Virtual Cam installer again.");
                 return;
             }
 #endif
@@ -140,7 +141,7 @@ namespace rvc
             LibHandle app = OpenLib(binDir, "gstapp-1.0-0.dll", "libgstapp-1.0.so.0");
             if (!glib || !gst || !app)
             {
-                g_error = "No se pudo cargar GStreamer desde '" + binDir + "' (" + LastLoadError() + ").";
+                g_error = Tr("Could not load GStreamer from '{0}' ({1}).", { binDir, LastLoadError() });
                 return;
             }
 
@@ -178,7 +179,7 @@ namespace rvc
             GError_* err = nullptr;
             if (!a.gst_init_check(nullptr, nullptr, &err))
             {
-                g_error = std::string("gst_init falló: ") + (err && err->message ? err->message : "?");
+                g_error = Tr("gst_init failed: {0}", { err && err->message ? err->message : "?" });
                 if (err)
                     a.g_error_free(err);
                 return;

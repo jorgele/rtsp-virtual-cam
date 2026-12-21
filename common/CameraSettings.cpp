@@ -1,4 +1,5 @@
 #include "CameraSettings.h"
+#include "Lang.h"
 
 #include <cstdio>
 #include <cctype>
@@ -9,35 +10,35 @@ namespace rvc
     {
         static const std::vector<BrandTemplate> brands = {
             { "hikvision", "Hikvision / HiLook / Annke / HiWatch",
-              "/Streaming/Channels/{canal}0{sub1}",
-              "Canal 1 principal = 101, canal 1 secundario = 102." },
-            { "hikvision-legacy", "Hikvision (firmware antiguo) / Ezviz",
-              "/h264/ch{canal}/{calidad}/av_stream",
-              "Formato usado por equipos Hikvision viejos y la mayoría de Ezviz." },
+              "/Streaming/Channels/{channel}0{sub1}",
+              "Channel 1 main = 101, channel 1 secondary = 102." },
+            { "hikvision-legacy", "Hikvision (old firmware) / Ezviz",
+              "/h264/ch{channel}/{quality}/av_stream",
+              "Format used by old Hikvision devices and most Ezviz." },
             { "dahua", "Dahua / Amcrest / Imou / Lorex",
-              "/cam/realmonitor?channel={canal}&subtype={sub}",
-              "subtype=0 principal, subtype=1 secundario." },
+              "/cam/realmonitor?channel={channel}&subtype={sub}",
+              "subtype=0 main, subtype=1 secondary." },
             { "reolink", "Reolink",
-              "/h264Preview_{canal2}_{calidad}",
-              "En modelos 4K/H.265 puede ser necesario cambiar h264Preview por h265Preview (usar marca genérica)." },
+              "/h264Preview_{channel2}_{quality}",
+              "On 4K/H.265 models you may need to change h264Preview to h265Preview (use the generic brand)." },
             { "uniview", "Uniview (UNV)",
-              "/unicast/c{canal}/s{sub}/live",
-              "s0 principal, s1 secundario." },
+              "/unicast/c{channel}/s{sub}/live",
+              "s0 main, s1 secondary." },
             { "tplink", "TP-Link Tapo / VIGI",
               "/stream{sub1}",
-              "Requiere crear una 'cuenta de cámara' en la app Tapo. El canal se ignora." },
+              "Requires creating a 'camera account' in the Tapo app. The channel is ignored." },
             { "axis", "Axis",
-              "/axis-media/media.amp?camera={canal}",
-              "La calidad se define en la cámara (perfiles de stream)." },
+              "/axis-media/media.amp?camera={channel}",
+              "Quality is set on the camera (stream profiles)." },
             { "foscam", "Foscam",
-              "/video{calidad_foscam}",
-              "videoMain / videoSub. Puerto RTSP habitual: 88 o 554." },
-            { "xmeye", "XMEye / Xiongmai / genéricas chinas",
-              "/user={usuario}&password={clave}&channel={canal}&stream={sub}.sdp?real_stream",
-              "Estas cámaras llevan las credenciales dentro de la ruta." },
-            { "generic", "Genérica (ruta manual)",
+              "/video{quality_foscam}",
+              "videoMain / videoSub. Usual RTSP port: 88 or 554." },
+            { "xmeye", "XMEye / Xiongmai / Chinese generic",
+              "/user={user}&password={password}&channel={channel}&stream={sub}.sdp?real_stream",
+              "These cameras carry the credentials inside the path." },
+            { "generic", "Generic (manual path)",
               "",
-              "Escriba la ruta. Marcadores: {canal} {canal2} {sub} {sub1} {calidad} {usuario} {clave}." },
+              "Type the path. Placeholders: {channel} {channel2} {sub} {sub1} {quality} {user} {password}." },
         };
         return brands;
     }
@@ -104,13 +105,20 @@ namespace rvc
         std::string out = tmpl;
         char buf[16];
         std::snprintf(buf, sizeof(buf), "%02d", s.channel);
+        // nombres en inglés; los españoles de versiones anteriores siguen valiendo
+        ReplaceAll(out, "{channel2}", buf);
         ReplaceAll(out, "{canal2}", buf);
+        ReplaceAll(out, "{channel}", std::to_string(s.channel));
         ReplaceAll(out, "{canal}", std::to_string(s.channel));
         ReplaceAll(out, "{sub1}", std::to_string(s.stream == 0 ? 1 : 2));
         ReplaceAll(out, "{sub}", std::to_string(s.stream == 0 ? 0 : 1));
+        ReplaceAll(out, "{quality_foscam}", s.stream == 0 ? "Main" : "Sub");
         ReplaceAll(out, "{calidad_foscam}", s.stream == 0 ? "Main" : "Sub");
+        ReplaceAll(out, "{quality}", s.stream == 0 ? "main" : "sub");
         ReplaceAll(out, "{calidad}", s.stream == 0 ? "main" : "sub");
+        ReplaceAll(out, "{user}", UrlEncode(s.user));
         ReplaceAll(out, "{usuario}", UrlEncode(s.user));
+        ReplaceAll(out, "{password}", UrlEncode(s.password));
         ReplaceAll(out, "{clave}", UrlEncode(s.password));
         return out;
     }
@@ -266,29 +274,29 @@ namespace rvc
     std::string Validate(const CameraSettings& s)
     {
         if (Trim(s.name).empty())
-            return "Falta el nombre de la cámara.";
+            return Tr("The camera name is missing.");
         if (s.width < 16 || s.height < 16 || s.width % 4 != 0 || s.height % 2 != 0)
-            return "La resolución debe tener ancho múltiplo de 4 y alto par.";
+            return Tr("The resolution width must be a multiple of 4 and the height must be even.");
         if (s.fps < 1 || s.fps > 60)
-            return "Los cuadros por segundo deben estar entre 1 y 60.";
+            return Tr("Frames per second must be between 1 and 60.");
         if (s.expertMode)
         {
             if (Trim(s.expertPipeline).empty())
-                return "Falta el pipeline de GStreamer.";
+                return Tr("The GStreamer pipeline is missing.");
             if (s.expertPipeline.find(kAppSinkName) != std::string::npos)
-                return "El pipeline no debe incluir el appsink interno; termínelo en \"video.\".";
+                return Tr("The pipeline must not include the internal appsink; end it with \"video.\".");
             return "";
         }
         if (Trim(s.host).empty())
-            return "Falta la IP o el nombre de la cámara.";
+            return Tr("The camera IP or host name is missing.");
         if (s.port < 1 || s.port > 65535)
-            return "Puerto inválido.";
+            return Tr("Invalid port.");
         if (s.channel < 1 || s.channel > 256)
-            return "Canal inválido.";
+            return Tr("Invalid channel.");
         if (!FindBrand(s.brand))
-            return "Marca desconocida.";
+            return Tr("Unknown brand.");
         if (s.brand == "generic" && Trim(s.customPath).empty())
-            return "Para la marca genérica hay que indicar la ruta del stream.";
+            return Tr("For the generic brand you must enter the stream path.");
         return "";
     }
 }

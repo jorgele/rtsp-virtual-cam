@@ -27,6 +27,7 @@ static void InitLog()
         // Un archivo por proceso anfitrión (svchost = Frame Server, etc.)
         rvc::SetLogFile(rvc::GetLogDirectory() + "\\vcam-" + rvc::WideToUtf8(name) + ".log");
         rvc::Log("RtspVCam.dll cargada en %s", rvc::WideToUtf8(exe).c_str());
+        rvc::ApplySavedLanguage();  // idioma de los mensajes que se dibujan en la imagen
     });
 }
 

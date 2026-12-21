@@ -28,7 +28,7 @@ $iscc = Find-Tool 'iscc' @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
                            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")
 
 Write-Host '== Compilar'
-& $cmake -S . -B build -G 'Visual Studio 17 2022' -A x64
+& $cmake -S . -B build -G 'Visual Studio 17 2022' -A x64 "-DRVC_VERSION=$Version"
 if ($LASTEXITCODE) { throw 'Falló la configuración de CMake.' }
 & $cmake --build build --config Release
 if ($LASTEXITCODE) { throw 'Falló la compilación.' }

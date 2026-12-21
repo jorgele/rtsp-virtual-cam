@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../common/Lang.h"
 #include "FrameProvider.h"
 
 #include "../common/ColorConvert.h"
@@ -78,16 +79,16 @@ const std::vector<uint8_t>& FrameProvider::CurrentNv12(bool& live)
 
     std::string status;
     if (!m_configured)
-        status = "Cámara sin configurar. Abra 'RTSP Virtual Cam - Configuración'.";
+        status = rvc::Tr("Camera not configured. Open 'RTSP Virtual Cam - Settings'.");
     else if (!m_settings.enabled)
-        status = "Cámara desactivada en la configuración.";
+        status = rvc::Tr("Camera disabled in the settings.");
     else if (m_receiver)
     {
         auto state = m_receiver->GetState(&status);
         if (state == rvc::ReceiverState::Playing)
-            status = "Sin señal; reconectando...";
+            status = rvc::Tr("No signal; reconnecting...");
         if (status.empty())
-            status = "Conectando...";
+            status = rvc::Tr("Connecting...");
     }
     if (status != m_placeholderText || m_placeholderText.empty())
         RenderPlaceholder(status);
@@ -154,7 +155,7 @@ void FrameProvider::RenderPlaceholder(const std::string& status)
     SelectObject(dc, body);
     SetTextColor(dc, RGB(190, 196, 204));
     RECT r2{ margin, h * 53 / 100, w - margin, h * 80 / 100 };
-    DrawTextW(dc, text.c_str(), -1, &r2, DT_CENTER | DT_TOP | DT_WORDBREAK | DT_NOPREFIX);
+    DrawTextW(dc, text.c_str(), -1, &r2, DT_CENTER | DT_TOP | DT_WORDBREAK | DT_NOPREFIX | (rvc::IsRightToLeft() ? DT_RTLREADING : 0));
 
     SelectObject(dc, footer);
     SetTextColor(dc, RGB(110, 118, 128));

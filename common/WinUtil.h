@@ -6,6 +6,7 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include "Lang.h"
 
 #include <string>
 #include <vector>
@@ -36,6 +37,12 @@ namespace rvc
 
     std::string LoadGStreamerBinDir();             // vacío = detección automática
     bool SaveGStreamerBinDir(const std::string& dir);
+
+    // Idioma de la interfaz. La configuración usa el de Windows del usuario y lo guarda en HKLM
+    // para que la cámara (dentro de un servicio de Windows) muestre sus mensajes en el mismo.
+    Language UserWindowsLanguage();
+    bool SaveLanguage(Language language);
+    void ApplySavedLanguage();  // para la cámara: el guardado o, si no hay, el del sistema
 
     // Carpeta de logs: %ProgramData%\RtspVirtualCam\logs (la crea si falta).
     std::string GetLogDirectory();

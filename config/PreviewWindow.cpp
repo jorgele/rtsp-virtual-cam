@@ -3,6 +3,7 @@
 #include "../common/ColorConvert.h"
 #include "../common/RtspReceiver.h"
 #include "../common/WinUtil.h"
+#include "UiText.h"
 
 #include <algorithm>
 #include <chrono>
@@ -263,15 +264,18 @@ namespace preview
         {
             std::string status;
             auto st = s.receiver->GetState(&status);
-            wchar_t title[512];
-            const wchar_t* hint = s.cropEdit ? L"  |  Arrastre las esquinas o los bordes del recuadro" : L"";
+            std::wstring title = ui::T("Preview: {0}", { s.settings.name });
             if (st == rvc::ReceiverState::Playing && s.receiver->LastFrameAge() < std::chrono::seconds(2))
-                swprintf_s(title, L"Vista previa: %s  |  %.1f fps  |  %dx%d%s",
-                           rvc::Utf8ToWide(s.settings.name).c_str(), s.fps, s.settings.width, s.settings.height, hint);
+            {
+                wchar_t info[64];
+                swprintf_s(info, L"  |  %.1f fps  |  %dx%d", s.fps, s.settings.width, s.settings.height);
+                title += info;
+                if (s.cropEdit)
+                    title += L"  |  " + ui::T("Drag the corners or edges of the box");
+            }
             else
-                swprintf_s(title, L"Vista previa: %s  |  %s",
-                           rvc::Utf8ToWide(s.settings.name).c_str(), rvc::Utf8ToWide(status).c_str());
-            SetWindowTextW(s.hwnd, title);
+                title += L"  |  " + rvc::Utf8ToWide(status);
+            SetWindowTextW(s.hwnd, title.c_str());
         }
 
         void Shade(HDC dc, double x0, double y0, double x1, double y1)
@@ -348,7 +352,7 @@ namespace preview
                 s.receiver->GetState(&status);
                 SetBkMode(dc, TRANSPARENT);
                 SetTextColor(dc, RGB(220, 220, 220));
-                std::wstring text = rvc::Utf8ToWide(status.empty() ? "Conectando..." : status);
+                std::wstring text = rvc::Utf8ToWide(status.empty() ? rvc::Tr("Connecting...") : status);
                 RECT tr{ 20, 20, rc.right - 20, rc.bottom - 20 };
                 DrawTextW(dc, text.c_str(), -1, &tr, DT_CENTER | DT_VCENTER | DT_WORDBREAK | DT_NOPREFIX);
                 return;
@@ -577,6 +581,8 @@ namespace preview
                                     r.right - r.left, r.bottom - r.top, owner, nullptr, GetModuleHandleW(nullptr), nullptr);
         if (!hwnd)
             return;
+        // En árabe las ventanas se espejan; la imagen de la cámara no.
+        SetWindowLongW(hwnd, GWL_EXSTYLE, GetWindowLongW(hwnd, GWL_EXSTYLE) & ~WS_EX_LAYOUTRTL);
         s->hwnd = hwnd;
         g_state = std::move(s);
         g_state->receiver->Start();

@@ -29,6 +29,8 @@ jobs:
           cmake --build build -j
       - name: Pruebas unitarias
         run: ctest --test-dir build --output-on-failure
+      - name: Traducciones
+        run: python3 tools/check-translations.py
       - name: Prueba de integración RTSP
         run: bash tests/integration.sh build/receiver_test
 
@@ -37,7 +39,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Configurar
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+        shell: pwsh
+        run: |
+          # versión: la del tag (v1.2.3 -> 1.2.3); en compilaciones sin tag, 0.0.0
+          $version = "0.0.0"
+          if ("${{ github.ref }}" -like "refs/tags/v*") { $version = "${{ github.ref_name }}".TrimStart("v") }
+          "RVC_VERSION=$version" >> $env:GITHUB_ENV
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DRVC_VERSION=$version
       - name: Compilar
         run: cmake --build build --config Release
       - name: Pruebas unitarias
@@ -62,9 +70,7 @@ jobs:
             choco install innosetup --no-progress -y
             $env:Path += ";${env:ProgramFiles(x86)}\Inno Setup 6"
           }
-          $version = "0.1.0"
-          if ("${{ github.ref }}" -like "refs/tags/v*") { $version = "${{ github.ref_name }}".TrimStart("v") }
-          iscc /DAppVersion=$version /DBuildDir="$PWD\build\Release" /DGstDir="$PWD\build\gstreamer-runtime" installer\RtspVirtualCam.iss
+          iscc /DAppVersion=$env:RVC_VERSION /DBuildDir="$PWD\build\Release" /DGstDir="$PWD\build\gstreamer-runtime" installer\RtspVirtualCam.iss
       - name: Paquete zip
         shell: pwsh
         run: |
@@ -82,6 +88,10 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          body: |
+            Installer: `RtspVirtualCam-${{ env.RVC_VERSION }}-setup.exe` (Windows 11, 64-bit).
+
+            [Code signing policy](https://github.com/${{ github.repository }}/blob/main/CODE_SIGNING_POLICY.md)
           files: |
             dist/*.exe
             dist/*.zip
