@@ -1,0 +1,87 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux-tests:
+    # Pruebas de la parte portable y del receptor contra un servidor RTSP real.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar GStreamer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+            gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-rtsp \
+            gir1.2-gst-rtsp-server-1.0 python3-gi
+      - name: Compilar
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j
+      - name: Pruebas unitarias
+        run: ctest --test-dir build --output-on-failure
+      - name: Prueba de integración RTSP
+        run: bash tests/integration.sh build/receiver_test
+
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configurar
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+      - name: Compilar
+        run: cmake --build build --config Release
+      - name: Pruebas unitarias
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: GStreamer (para incluir en el instalador)
+        shell: pwsh
+        run: |
+          # gstreamer.freedesktop.org suele estar caído: se usa el espejo origin y se verifica el hash.
+          $url = "https://origin.gstreamer.freedesktop.org/data/pkg/windows/1.28.9/msvc/gstreamer-1.0-msvc-x86_64-1.28.9.exe"
+          $f = "$env:RUNNER_TEMP\gstreamer.exe"
+          curl.exe -L --fail -sS -o $f $url
+          if ((Get-FileHash $f -Algorithm SHA256).Hash -ne "CE4008705E8C6FE92803535B82FB3D6551E183F438E6EF26682AC4D0ACA61076") { throw "Hash de GStreamer incorrecto" }
+          Start-Process $f -Wait -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=C:\gstreamer","/TYPE=full"
+          powershell -ExecutionPolicy Bypass -File installer\bundle-gstreamer.ps1 -GstRoot C:\gstreamer
+      - name: Instalador
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            $env:Path += ";${env:ProgramFiles(x86)}\Inno Setup 6"
+          }
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            choco install innosetup --no-progress -y
+            $env:Path += ";${env:ProgramFiles(x86)}\Inno Setup 6"
+          }
+          $version = "0.1.0"
+          if ("${{ github.ref }}" -like "refs/tags/v*") { $version = "${{ github.ref_name }}".TrimStart("v") }
+          iscc /DAppVersion=$version /DBuildDir="$PWD\build\Release" /DGstDir="$PWD\build\gstreamer-runtime" installer\RtspVirtualCam.iss
+      - name: Paquete zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist\zip | Out-Null
+          Copy-Item build\Release\RtspVCam.dll, build\Release\RtspCamConfig.exe, installer\install.ps1, installer\uninstall.ps1, README.md, LICENSE, THIRD_PARTY_NOTICES.md dist\zip\
+          Copy-Item build\gstreamer-runtime dist\zip\gstreamer -Recurse
+          Compress-Archive -Path dist\zip\* -DestinationPath dist\RtspVirtualCam-portable.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RtspVirtualCam-windows
+          path: |
+            dist/*.exe
+            dist/*.zip
+      - name: Publicar release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.exe
+            dist/*.zip

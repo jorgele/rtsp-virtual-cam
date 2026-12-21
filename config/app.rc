@@ -1,0 +1,102 @@
+#pragma code_page(65001)
+#include <windows.h>
+#include <commctrl.h>
+#include "resource.h"
+
+LANGUAGE LANG_SPANISH, SUBLANG_SPANISH_MODERN
+
+1 RT_MANIFEST "app.manifest"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 0,1,0,0
+ PRODUCTVERSION 0,1,0,0
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "0c0a04b0"
+        BEGIN
+            VALUE "FileDescription", "RTSP Virtual Cam - Configuración"
+            VALUE "ProductName", "RTSP Virtual Cam"
+            VALUE "FileVersion", "0.1.0"
+            VALUE "ProductVersion", "0.1.0"
+            VALUE "LegalCopyright", "Licencia MIT"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0c0a, 1200
+    END
+END
+
+IDD_MAIN DIALOGEX 0, 0, 380, 228
+STYLE DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+CAPTION "RTSP Virtual Cam - Configuración"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "Cámaras virtuales (Windows las muestra como cámaras web en Teams, Zoom, Meet, etc.):", -1, 7, 7, 366, 8
+    CONTROL         "", IDC_LIST, "SysListView32", LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 7, 19, 366, 120
+    PUSHBUTTON      "Agregar...", IDC_ADD, 7, 144, 62, 14
+    PUSHBUTTON      "Editar...", IDC_EDIT, 73, 144, 62, 14
+    PUSHBUTTON      "Eliminar", IDC_DELETE, 139, 144, 62, 14
+    PUSHBUTTON      "Vista previa", IDC_PREVIEW, 205, 144, 62, 14
+    PUSHBUTTON      "Volver a registrar todas", IDC_REREGISTER, 283, 144, 90, 14
+    GROUPBOX        "GStreamer", -1, 7, 164, 366, 36
+    LTEXT           "", IDC_GST_STATUS, 14, 176, 280, 20
+    PUSHBUTTON      "Cambiar carpeta...", IDC_GST_BROWSE, 300, 178, 66, 14
+    PUSHBUTTON      "Abrir carpeta de logs", IDC_OPEN_LOGS, 7, 207, 90, 14
+    PUSHBUTTON      "Cerrar", IDCANCEL, 311, 207, 62, 14
+END
+
+IDD_CAMERA DIALOGEX 0, 0, 340, 330
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Cámara"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "Nombre en Windows:", -1, 10, 12, 80, 8
+    EDITTEXT        IDC_NAME, 92, 10, 180, 13, ES_AUTOHSCROLL
+    CONTROL         "Activada", IDC_ENABLED, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 282, 12, 50, 10
+    CONTROL         "Modo simple (IP, usuario y contraseña)", IDC_MODE_SIMPLE, "Button", BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 10, 30, 160, 10
+    CONTROL         "Modo experto (pipeline GStreamer)", IDC_MODE_EXPERT, "Button", BS_AUTORADIOBUTTON, 175, 30, 155, 10
+
+    GROUPBOX        "Cámara IP", -1, 7, 44, 326, 146
+    LTEXT           "Marca:", -1, 15, 58, 70, 8
+    COMBOBOX        IDC_BRAND, 90, 56, 235, 200, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP | WS_GROUP
+    LTEXT           "IP o nombre:", -1, 15, 75, 70, 8
+    EDITTEXT        IDC_HOST, 90, 73, 130, 13, ES_AUTOHSCROLL
+    LTEXT           "Puerto:", -1, 228, 75, 30, 8
+    EDITTEXT        IDC_PORT, 265, 73, 60, 13, ES_NUMBER
+    LTEXT           "Canal:", -1, 15, 92, 70, 8
+    EDITTEXT        IDC_CHANNEL, 90, 90, 40, 13, ES_NUMBER
+    LTEXT           "Calidad:", -1, 140, 92, 35, 8
+    COMBOBOX        IDC_QUALITY, 178, 90, 147, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "Usuario:", -1, 15, 109, 70, 8
+    EDITTEXT        IDC_USER, 90, 107, 90, 13, ES_AUTOHSCROLL
+    LTEXT           "Contraseña:", -1, 188, 109, 45, 8
+    EDITTEXT        IDC_PASSWORD, 235, 107, 90, 13, ES_PASSWORD | ES_AUTOHSCROLL
+    CONTROL         "Mostrar", IDC_SHOW_PASSWORD, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 235, 122, 60, 10
+    LTEXT           "Ruta (genérica):", -1, 15, 136, 70, 8
+    EDITTEXT        IDC_PATH, 90, 134, 235, 13, ES_AUTOHSCROLL
+    LTEXT           "Transporte:", -1, 15, 153, 70, 8
+    COMBOBOX        IDC_TRANSPORT, 90, 151, 60, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "Decodificador:", -1, 158, 153, 55, 8
+    COMBOBOX        IDC_DECODER, 215, 151, 110, 100, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "", IDC_BRAND_NOTE, 15, 168, 310, 18
+
+    GROUPBOX        "Pipeline GStreamer (como en OBS: terminar en  ! video.)", -1, 7, 194, 326, 60
+    EDITTEXT        IDC_PIPELINE, 15, 206, 310, 42, ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL
+
+    GROUPBOX        "Salida de la cámara virtual", -1, 7, 258, 326, 32
+    LTEXT           "Resolución:", -1, 15, 272, 40, 8
+    COMBOBOX        IDC_RESOLUTION, 57, 270, 108, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "FPS:", -1, 172, 272, 18, 8
+    COMBOBOX        IDC_FPS, 191, 270, 40, 100, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "Latencia (ms):", -1, 240, 272, 50, 8
+    EDITTEXT        IDC_LATENCY, 292, 270, 33, 13, ES_NUMBER
+
+    LTEXT           "", IDC_URL_PREVIEW, 10, 296, 323, 8, SS_ENDELLIPSIS | SS_NOPREFIX
+    PUSHBUTTON      "Probar (vista previa)", IDC_TEST, 7, 310, 90, 14
+    DEFPUSHBUTTON   "Guardar", IDOK, 205, 310, 60, 14
+    PUSHBUTTON      "Cancelar", IDCANCEL, 273, 310, 60, 14
+END

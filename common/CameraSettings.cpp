@@ -1,0 +1,276 @@
+#include "CameraSettings.h"
+
+#include <cstdio>
+#include <cctype>
+
+namespace rvc
+{
+    const std::vector<BrandTemplate>& GetBrandTemplates()
+    {
+        static const std::vector<BrandTemplate> brands = {
+            { "hikvision", "Hikvision / HiLook / Annke / HiWatch",
+              "/Streaming/Channels/{canal}0{sub1}",
+              "Canal 1 principal = 101, canal 1 secundario = 102." },
+            { "hikvision-legacy", "Hikvision (firmware antiguo) / Ezviz",
+              "/h264/ch{canal}/{calidad}/av_stream",
+              "Formato usado por equipos Hikvision viejos y la mayoría de Ezviz." },
+            { "dahua", "Dahua / Amcrest / Imou / Lorex",
+              "/cam/realmonitor?channel={canal}&subtype={sub}",
+              "subtype=0 principal, subtype=1 secundario." },
+            { "reolink", "Reolink",
+              "/h264Preview_{canal2}_{calidad}",
+              "En modelos 4K/H.265 puede ser necesario cambiar h264Preview por h265Preview (usar marca genérica)." },
+            { "uniview", "Uniview (UNV)",
+              "/unicast/c{canal}/s{sub}/live",
+              "s0 principal, s1 secundario." },
+            { "tplink", "TP-Link Tapo / VIGI",
+              "/stream{sub1}",
+              "Requiere crear una 'cuenta de cámara' en la app Tapo. El canal se ignora." },
+            { "axis", "Axis",
+              "/axis-media/media.amp?camera={canal}",
+              "La calidad se define en la cámara (perfiles de stream)." },
+            { "foscam", "Foscam",
+              "/video{calidad_foscam}",
+              "videoMain / videoSub. Puerto RTSP habitual: 88 o 554." },
+            { "xmeye", "XMEye / Xiongmai / genéricas chinas",
+              "/user={usuario}&password={clave}&channel={canal}&stream={sub}.sdp?real_stream",
+              "Estas cámaras llevan las credenciales dentro de la ruta." },
+            { "generic", "Genérica (ruta manual)",
+              "",
+              "Escriba la ruta. Marcadores: {canal} {canal2} {sub} {sub1} {calidad} {usuario} {clave}." },
+        };
+        return brands;
+    }
+
+    const BrandTemplate* FindBrand(const std::string& id)
+    {
+        for (const auto& b : GetBrandTemplates())
+        {
+            if (id == b.id)
+                return &b;
+        }
+        return nullptr;
+    }
+
+    const std::vector<Resolution>& GetResolutions()
+    {
+        static const std::vector<Resolution> res = {
+            { 640, 360, "640 x 360 (nHD)" },
+            { 640, 480, "640 x 480 (VGA 4:3)" },
+            { 960, 540, "960 x 540 (qHD)" },
+            { 1280, 720, "1280 x 720 (HD)" },
+            { 1920, 1080, "1920 x 1080 (Full HD)" },
+            { 2560, 1440, "2560 x 1440 (QHD)" },
+            { 3840, 2160, "3840 x 2160 (4K)" },
+        };
+        return res;
+    }
+
+    std::string UrlEncode(const std::string& value)
+    {
+        static const char* hex = "0123456789ABCDEF";
+        std::string out;
+        out.reserve(value.size() * 3);
+        for (unsigned char c : value)
+        {
+            if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~')
+            {
+                out.push_back((char)c);
+            }
+            else
+            {
+                out.push_back('%');
+                out.push_back(hex[c >> 4]);
+                out.push_back(hex[c & 0xF]);
+            }
+        }
+        return out;
+    }
+
+    static void ReplaceAll(std::string& s, const std::string& from, const std::string& to)
+    {
+        if (from.empty())
+            return;
+        size_t pos = 0;
+        while ((pos = s.find(from, pos)) != std::string::npos)
+        {
+            s.replace(pos, from.size(), to);
+            pos += to.size();
+        }
+    }
+
+    std::string ExpandPlaceholders(const std::string& tmpl, const CameraSettings& s)
+    {
+        std::string out = tmpl;
+        char buf[16];
+        std::snprintf(buf, sizeof(buf), "%02d", s.channel);
+        ReplaceAll(out, "{canal2}", buf);
+        ReplaceAll(out, "{canal}", std::to_string(s.channel));
+        ReplaceAll(out, "{sub1}", std::to_string(s.stream == 0 ? 1 : 2));
+        ReplaceAll(out, "{sub}", std::to_string(s.stream == 0 ? 0 : 1));
+        ReplaceAll(out, "{calidad_foscam}", s.stream == 0 ? "Main" : "Sub");
+        ReplaceAll(out, "{calidad}", s.stream == 0 ? "main" : "sub");
+        ReplaceAll(out, "{usuario}", UrlEncode(s.user));
+        ReplaceAll(out, "{clave}", UrlEncode(s.password));
+        return out;
+    }
+
+    static std::string Trim(const std::string& s)
+    {
+        size_t b = 0, e = s.size();
+        while (b < e && std::isspace((unsigned char)s[b])) b++;
+        while (e > b && std::isspace((unsigned char)s[e - 1])) e--;
+        return s.substr(b, e - b);
+    }
+
+    static std::string HostPart(const std::string& host)
+    {
+        std::string h = Trim(host);
+        // quitar un "rtsp://" pegado por error
+        if (h.rfind("rtsp://", 0) == 0)
+            h = h.substr(7);
+        while (!h.empty() && h.back() == '/')
+            h.pop_back();
+        // IPv6 sin corchetes
+        if (h.find(':') != std::string::npos && h.front() != '[')
+            h = "[" + h + "]";
+        return h;
+    }
+
+    static std::string PathPart(const CameraSettings& s)
+    {
+        const BrandTemplate* brand = FindBrand(s.brand);
+        std::string tmpl = (brand && brand->pathTemplate[0]) ? brand->pathTemplate : Trim(s.customPath);
+        std::string path = ExpandPlaceholders(tmpl, s);
+        if (!path.empty() && path.front() != '/')
+            path = "/" + path;
+        return path;
+    }
+
+    std::string BuildRtspUrl(const CameraSettings& s)
+    {
+        return "rtsp://" + HostPart(s.host) + ":" + std::to_string(s.port) + PathPart(s);
+    }
+
+    std::string BuildDisplayUrl(const CameraSettings& s)
+    {
+        std::string creds;
+        if (!s.user.empty())
+            creds = UrlEncode(s.user) + (s.password.empty() ? "" : ":****") + "@";
+        std::string path = PathPart(s);
+        if (!s.password.empty())
+            ReplaceAll(path, UrlEncode(s.password), "****");
+        return "rtsp://" + creds + HostPart(s.host) + ":" + std::to_string(s.port) + path;
+    }
+
+    std::string GstQuote(const std::string& value)
+    {
+        std::string out = "\"";
+        for (char c : value)
+        {
+            if (c == '\\' || c == '"')
+                out.push_back('\\');
+            out.push_back(c);
+        }
+        out.push_back('"');
+        return out;
+    }
+
+    static const char* DecoderChain(DecoderMode mode)
+    {
+        switch (mode)
+        {
+        case DecoderMode::H264Gpu: return "rtph264depay ! h264parse ! d3d11h264dec";
+        case DecoderMode::H265Gpu: return "rtph265depay ! h265parse ! d3d11h265dec";
+        case DecoderMode::H264Cpu: return "rtph264depay ! h264parse ! avdec_h264";
+        case DecoderMode::H265Cpu: return "rtph265depay ! h265parse ! avdec_h265";
+        case DecoderMode::Auto:
+        default: return "decodebin";
+        }
+    }
+
+    // Tramo final común: cola que descarta cuadros viejos (latencia mínima),
+    // conversión a NV12 con el tamaño de salida y el appsink interno.
+    static std::string Tail(const CameraSettings& s, bool named)
+    {
+        std::string t;
+        t += "queue";
+        if (named)
+            t += " name=video";
+        t += " max-size-buffers=1 max-size-bytes=0 max-size-time=0 leaky=downstream";
+        t += " ! videoconvert ! videoscale add-borders=true";
+        t += " ! video/x-raw,format=NV12,width=" + std::to_string(s.width) +
+             ",height=" + std::to_string(s.height) + ",pixel-aspect-ratio=1/1";
+        t += " ! appsink name=" + std::string(kAppSinkName) +
+             " max-buffers=1 drop=true sync=false emit-signals=false";
+        return t;
+    }
+
+    std::string BuildPipeline(const CameraSettings& s)
+    {
+        if (s.expertMode)
+        {
+            std::string user = Trim(s.expertPipeline);
+            // Compatibilidad con obs-gstreamer: el pipeline termina en "video." y opcionalmente usa "audio."
+            bool hasVideoRef = user.find("video.") != std::string::npos;
+            bool hasAudioRef = user.find("audio.") != std::string::npos;
+            std::string p;
+            if (hasVideoRef)
+            {
+                p = user + " " + Tail(s, true);
+            }
+            else
+            {
+                while (!user.empty() && (user.back() == '!' || std::isspace((unsigned char)user.back())))
+                    user.pop_back();
+                p = user + " ! " + Tail(s, false);
+            }
+            if (hasAudioRef)
+                p += " queue name=audio leaky=downstream ! fakesink sync=false async=false";
+            return p;
+        }
+
+        std::string p = "rtspsrc location=" + GstQuote(BuildRtspUrl(s));
+        if (!s.user.empty())
+            p += " user-id=" + GstQuote(s.user);
+        if (!s.password.empty())
+            p += " user-pw=" + GstQuote(s.password);
+        p += " latency=" + std::to_string(s.latencyMs < 0 ? 0 : s.latencyMs);
+        p += s.useTcp ? " protocols=tcp" : " protocols=udp";
+        p += " drop-on-latency=true do-retransmission=false";
+        p += " ! ";
+        p += DecoderChain(s.decoder);
+        p += " ! ";
+        p += Tail(s, false);
+        return p;
+    }
+
+    std::string Validate(const CameraSettings& s)
+    {
+        if (Trim(s.name).empty())
+            return "Falta el nombre de la cámara.";
+        if (s.width < 16 || s.height < 16 || s.width % 4 != 0 || s.height % 2 != 0)
+            return "La resolución debe tener ancho múltiplo de 4 y alto par.";
+        if (s.fps < 1 || s.fps > 60)
+            return "Los cuadros por segundo deben estar entre 1 y 60.";
+        if (s.expertMode)
+        {
+            if (Trim(s.expertPipeline).empty())
+                return "Falta el pipeline de GStreamer.";
+            if (s.expertPipeline.find(kAppSinkName) != std::string::npos)
+                return "El pipeline no debe incluir el appsink interno; termínelo en \"video.\".";
+            return "";
+        }
+        if (Trim(s.host).empty())
+            return "Falta la IP o el nombre de la cámara.";
+        if (s.port < 1 || s.port > 65535)
+            return "Puerto inválido.";
+        if (s.channel < 1 || s.channel > 256)
+            return "Canal inválido.";
+        if (!FindBrand(s.brand))
+            return "Marca desconocida.";
+        if (s.brand == "generic" && Trim(s.customPath).empty())
+            return "Para la marca genérica hay que indicar la ruta del stream.";
+        return "";
+    }
+}
