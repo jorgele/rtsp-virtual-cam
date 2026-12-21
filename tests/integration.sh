@@ -24,7 +24,7 @@ expect "H.264 por CPU"    "frames=(9[0-9]|1[0-9][0-9]) .*estado=2" "$BIN" 8554 5
 expect "clave incorrecta" "frames=0 .*estado=3 .*Unauthorized" "$BIN" 8554 4 mala
 expect "experto estilo OBS" "frames=(9[0-9]|1[0-9][0-9]) .*estado=2" "$BIN" 8554 5 x 0 \
   'rtspsrc location=rtsp://admin:Cl%40ve%231@127.0.0.1:8554/Streaming/Channels/101 latency=0 ! rtph264depay ! h264parse ! avdec_h264 ! video.'
-expect "experto inválido" "estado=3 .*Pipeline" "$BIN" 8554 3 x 0 'noexiste ! video.'
+expect "experto inválido" "estado=3 .*[Pp]ipeline" "$BIN" 8554 3 x 0 'noexiste ! video.'
 
 # Reconexión: se apaga la cámara a los 4 s y se vuelve a encender a los 9 s
 "$BIN" 8554 20 > /tmp/reconnect.log 2>&1 & R=$!
