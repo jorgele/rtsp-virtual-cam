@@ -65,8 +65,10 @@ Root: HKLM64; Subkey: "SOFTWARE\RtspVirtualCam"; Flags: uninsdeletekey
 Filename: "{app}\RtspCamConfig.exe"; Parameters: "/detect-gstreamer"; Flags: runhidden waituntilterminated
 ; En una actualización, vuelve a registrar las cámaras existentes
 Filename: "{app}\RtspCamConfig.exe"; Parameters: "/register-all"; Flags: runhidden waituntilterminated
-; Sin runascurrentuser: la app pide administrador y así no aparece un segundo aviso de Windows
-Filename: "{app}\RtspCamConfig.exe"; Description: "Abrir la configuración de cámaras"; Flags: postinstall nowait skipifsilent
+; runascurrentuser: sin este flag Inno abre las entradas "postinstall" sin permisos de administrador
+; y Windows rechaza la app (que los exige) con el error 740. Como el instalador ya tiene esos
+; permisos, así no aparece un segundo aviso de Windows.
+Filename: "{app}\RtspCamConfig.exe"; Description: "Abrir la configuración de cámaras"; Flags: postinstall nowait skipifsilent runascurrentuser
 
 [UninstallRun]
 Filename: "{app}\RtspCamConfig.exe"; Parameters: "/unregister-all"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterCams"

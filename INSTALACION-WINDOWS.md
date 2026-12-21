@@ -175,6 +175,10 @@ activo, para validar la firma, y otra sin él):
 | Prueba de color fallaba al azar (buffer de 16 bytes en vez de 32) | `tests/color_tests.cpp` corregido |
 | gstreamer.freedesktop.org caído | Espejo `origin` con verificación de hash (paso 1.3) |
 | El usuario tenía que instalar GStreamer por su cuenta | GStreamer incluido en el instalador |
+| En un Windows nuevo: "No se pudo cargar GStreamer ... (código 126)" (falta el runtime de Visual C++) | `bundle-gstreamer.ps1` copia `vcruntime140.dll` y las que hagan falta de `VC\Redist` (0.1.2) |
+| Al final del instalador: "CreateProcess falló; código 740" | Entrada `postinstall` con `runascurrentuser` (0.1.2) |
+| Decodebin tomaba el audio si la cámara lo anunciaba primero | Filtro `application/x-rtp,media=video` (0.1.1) |
+| Plugins de GPU dentro del servicio de cámaras | Quitados del paquete (0.1.1) |
 | Smart App Control bloquea DLL sin firma | **Pendiente**: firma digital (sección 4) |
 
 ## Versión portable (sin instalador)

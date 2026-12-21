@@ -73,6 +73,33 @@ $roots | Where-Object { $_ -like "$srcBin\*" } | Copy-Item -Destination $outBin
 $needed.Values | Copy-Item -Destination $outBin -Force
 $plugins | ForEach-Object { Copy-Item (Join-Path $srcPlugins "gst$_.dll") $outPlugins }
 
+# Runtime de Visual C++ (vcruntime140, msvcp140...): GStreamer MSVC lo necesita y un Windows recién
+# instalado no lo trae (sin esto: "No se pudo cargar GStreamer ... código 126"). Se copia junto a las
+# DLL de GStreamer (despliegue local permitido por Microsoft); son DLL firmadas por Microsoft.
+$crtDir = Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC14*.CRT",
+                        "${env:ProgramFiles}\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC14*.CRT" -Directory -ErrorAction SilentlyContinue |
+          Sort-Object FullName -Descending | Select-Object -First 1
+if (-not $crtDir) { throw 'No se encontró el runtime de Visual C++ (VC\Redist\MSVC\...\x64\Microsoft.VC14x.CRT).' }
+$crt = @{}
+Get-ChildItem $crtDir.FullName -Filter *.dll | ForEach-Object { $crt[$_.Name.ToLowerInvariant()] = $_.FullName }
+
+# Copia las del runtime que usa algún archivo incluido (y las que usan esas), y verifica que no falte ninguna.
+do {
+    $added = 0
+    $files = Get-ChildItem $outBin, $outPlugins -File -Include *.dll, *.exe -Recurse
+    foreach ($f in $files) {
+        foreach ($line in & $dumpbin /nologo /dependents $f.FullName) {
+            $name = $line.Trim().ToLowerInvariant()
+            if ($crt.ContainsKey($name) -and -not (Test-Path (Join-Path $outBin $name))) {
+                Copy-Item $crt[$name] $outBin
+                $added++
+            }
+        }
+    }
+} while ($added)
+Write-Host ("Runtime de Visual C++ desde {0}: {1}" -f $crtDir.FullName,
+    ((Get-ChildItem $outBin -File | Where-Object { $crt.ContainsKey($_.Name.ToLowerInvariant()) }).Name -join ', '))
+
 # Textos de licencia solo de los componentes incluidos (la instalación completa trae también
 # los de componentes GPL como x264, que NO se incluyen).
 $licenses = 'gstreamer-1.0', 'gst-plugins-base-1.0', 'gst-plugins-good-1.0', 'gst-plugins-bad-1.0',
