@@ -29,12 +29,14 @@ if (-not $dumpbin) { throw 'No se encontró dumpbin.exe (Visual Studio Build Too
 
 # Plugins necesarios (todos LGPL):
 #   rtspsrc y transporte: rtsp, rtp, rtpmanager, udp, tcp
-#   parsers/decodificadores: videoparsersbad, libav (FFmpeg LGPL), jpeg, d3d11, d3d12, nvcodec, qsv
+#   parsers/decodificadores: videoparsersbad, libav (FFmpeg LGPL), jpeg
+#   Sin plugins de GPU (d3d11, d3d12, nvcodec, qsv): se cargarían dentro del servicio de cámaras
+#   de Windows al escanear plugins, y algunos drivers lo cuelgan o lo hacen lento.
 #   pipeline: coreelements, app, playback (decodebin), typefindfunctions, videoconvertscale
 #   modo experto con audio: audioconvert, audioresample
 $plugins = 'coreelements', 'app', 'playback', 'typefindfunctions', 'videoconvertscale',
            'rtsp', 'rtp', 'rtpmanager', 'udp', 'tcp',
-           'videoparsersbad', 'libav', 'jpeg', 'd3d11', 'd3d12', 'nvcodec', 'qsv',
+           'videoparsersbad', 'libav', 'jpeg',
            'audioconvert', 'audioresample'
 
 # Bibliotecas que carga el programa directamente (common/GstApi.cpp) y herramientas de diagnóstico.

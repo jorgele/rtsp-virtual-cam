@@ -87,7 +87,7 @@ int main()
     std::string p = rvc::BuildPipeline(s);
     Check("pipeline simple", p,
           "rtspsrc location=\"rtsp://192.168.1.64:554/Streaming/Channels/101\" user-id=\"admin\" user-pw=\"Cl@ve#1\""
-          " latency=0 protocols=tcp drop-on-latency=true do-retransmission=false ! decodebin ! "
+          " latency=0 protocols=tcp drop-on-latency=true do-retransmission=false ! application/x-rtp,media=video ! decodebin ! "
           "queue max-size-buffers=1 max-size-bytes=0 max-size-time=0 leaky=downstream ! videoconvert ! videoscale add-borders=true"
           " ! video/x-raw,format=NV12,width=1280,height=720,pixel-aspect-ratio=1/1"
           " ! appsink name=rtspvcam_sink max-buffers=1 drop=true sync=false emit-signals=false");

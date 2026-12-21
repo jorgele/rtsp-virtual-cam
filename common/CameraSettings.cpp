@@ -180,9 +180,11 @@ namespace rvc
     {
         switch (mode)
         {
-        case DecoderMode::H264Gpu: return "rtph264depay ! h264parse ! d3d11h264dec";
-        case DecoderMode::H265Gpu: return "rtph265depay ! h265parse ! d3d11h265dec";
+        // Los plugins de GPU no se incluyen (se cargaban dentro del servicio de cámaras de Windows
+        // y algunos drivers lo cuelgan); los modos GPU de configuraciones viejas usan la CPU.
+        case DecoderMode::H264Gpu:
         case DecoderMode::H264Cpu: return "rtph264depay ! h264parse ! avdec_h264";
+        case DecoderMode::H265Gpu:
         case DecoderMode::H265Cpu: return "rtph265depay ! h265parse ! avdec_h265";
         case DecoderMode::Auto:
         default: return "decodebin";
@@ -238,7 +240,8 @@ namespace rvc
         p += " latency=" + std::to_string(s.latencyMs < 0 ? 0 : s.latencyMs);
         p += s.useTcp ? " protocols=tcp" : " protocols=udp";
         p += " drop-on-latency=true do-retransmission=false";
-        p += " ! ";
+        // Solo el video: si la cámara anuncia el audio primero, decodebin lo tomaría en su lugar.
+        p += " ! application/x-rtp,media=video ! ";
         p += DecoderChain(s.decoder);
         p += " ! ";
         p += Tail(s, false);

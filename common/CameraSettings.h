@@ -12,9 +12,9 @@ namespace rvc
 
     enum class DecoderMode
     {
-        Auto = 0,      // decodebin: detecta H.264/H.265 y elige el mejor decodificador disponible
-        H264Gpu = 1,   // rtph264depay ! h264parse ! d3d11h264dec
-        H265Gpu = 2,   // rtph265depay ! h265parse ! d3d11h265dec
+        Auto = 0,      // decodebin: detecta H.264/H.265 (por CPU: el instalador no incluye plugins de GPU)
+        H264Gpu = 1,   // obsoleto: configuraciones viejas; se trata como H264Cpu
+        H265Gpu = 2,   // obsoleto: configuraciones viejas; se trata como H265Cpu
         H264Cpu = 3,   // rtph264depay ! h264parse ! avdec_h264
         H265Cpu = 4,   // rtph265depay ! h265parse ! avdec_h265
     };

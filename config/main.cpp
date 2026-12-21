@@ -65,6 +65,29 @@ namespace
         return (int)SendDlgItemMessageW(dlg, id, CB_GETCURSEL, 0, 0);
     }
 
+    // Lista de decodificadores: 0 Automático, 1 H.264, 2 H.265 (siempre por CPU).
+    int DecoderToCombo(rvc::DecoderMode mode)
+    {
+        switch (mode)
+        {
+        case rvc::DecoderMode::H264Gpu:
+        case rvc::DecoderMode::H264Cpu: return 1;
+        case rvc::DecoderMode::H265Gpu:
+        case rvc::DecoderMode::H265Cpu: return 2;
+        default: return 0;
+        }
+    }
+
+    rvc::DecoderMode ComboToDecoder(int index)
+    {
+        switch (index)
+        {
+        case 1: return rvc::DecoderMode::H264Cpu;
+        case 2: return rvc::DecoderMode::H265Cpu;
+        default: return rvc::DecoderMode::Auto;
+        }
+    }
+
     void ComboSetSel(HWND dlg, int id, int index)
     {
         SendDlgItemMessageW(dlg, id, CB_SETCURSEL, index, 0);
@@ -110,8 +133,7 @@ namespace
         s.password = GetTextUtf8(dlg, IDC_PASSWORD);
         s.customPath = GetTextUtf8(dlg, IDC_PATH);
         s.useTcp = ComboSel(dlg, IDC_TRANSPORT) != 1;
-        int dec = ComboSel(dlg, IDC_DECODER);
-        s.decoder = (rvc::DecoderMode)(dec < 0 ? 0 : dec);
+        s.decoder = ComboToDecoder(ComboSel(dlg, IDC_DECODER));
         s.expertPipeline = GetTextUtf8(dlg, IDC_PIPELINE);
         // Los saltos de línea del cuadro multilínea se tratan como espacios
         for (auto& c : s.expertPipeline)
@@ -179,11 +201,9 @@ namespace
             ComboAdd(dlg, IDC_TRANSPORT, L"UDP");
             ComboSetSel(dlg, IDC_TRANSPORT, s.useTcp ? 0 : 1);
             ComboAdd(dlg, IDC_DECODER, L"Automático");
-            ComboAdd(dlg, IDC_DECODER, L"H.264 por GPU");
-            ComboAdd(dlg, IDC_DECODER, L"H.265 por GPU");
-            ComboAdd(dlg, IDC_DECODER, L"H.264 por CPU");
-            ComboAdd(dlg, IDC_DECODER, L"H.265 por CPU");
-            ComboSetSel(dlg, IDC_DECODER, (int)s.decoder);
+            ComboAdd(dlg, IDC_DECODER, L"H.264");
+            ComboAdd(dlg, IDC_DECODER, L"H.265");
+            ComboSetSel(dlg, IDC_DECODER, DecoderToCombo(s.decoder));
 
             const auto& resolutions = rvc::GetResolutions();
             int resIndex = 3;

@@ -6,7 +6,7 @@ igual que una webcam USB.
 
 - **Sin driver de kernel**: usa la API oficial de cámaras virtuales de Windows 11
   (`MFCreateVirtualCamera`), así que no hace falta firmar drivers.
-- **Baja latencia**: recibe el video con GStreamer (`rtspsrc latency=0`, decodificación por GPU)
+- **Baja latencia**: recibe el video con GStreamer (`rtspsrc latency=0`, decodificación con FFmpeg)
   y siempre entrega el cuadro más nuevo, sin colas.
 - **Siempre disponible**: las cámaras quedan registradas en Windows aunque esta app esté cerrada.
   La conexión RTSP se abre solo cuando una aplicación usa la cámara.
@@ -59,7 +59,7 @@ como `@`, `#` o `:` en la contraseña no rompen la URL. La contraseña se guarda
 Pegue el pipeline tal como lo usa en OBS con obs-gstreamer, terminando en `! video.`:
 
 ```
-rtspsrc location=rtsp://admin:clave@192.168.1.64:554/Streaming/Channels/101 latency=0 ! rtph264depay ! h264parse ! d3d11h264dec ! video.
+rtspsrc location=rtsp://admin:clave@192.168.1.64:554/Streaming/Channels/101 latency=0 ! rtph264depay ! h264parse ! avdec_h264 ! video.
 ```
 
 El programa agrega al final la conversión al tamaño de salida y la entrega a la cámara virtual.
@@ -74,7 +74,8 @@ Si no termina en `video.`, la salida del último elemento se conecta automática
   intervalo de I-frame corto (por ejemplo igual a los fps) y *bitrate* constante.
 - "Latencia (ms)" en 0 da el mínimo retardo. Si ve cortes o artefactos en Wi-Fi, súbala a 50–200.
 - El substream consume menos red y CPU. Use el principal solo si necesita 1080p o más.
-- Con decodificador "Automático", GStreamer elige la GPU si está disponible (D3D11).
+- La decodificación es por CPU (FFmpeg). No se incluyen plugins de GPU: se cargarían dentro del
+  servicio de cámaras de Windows, y con algunos drivers lo cuelgan.
 
 ## Solución de problemas
 

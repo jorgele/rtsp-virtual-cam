@@ -92,9 +92,13 @@ GitHub Actions (`.github/workflows/build.yml`) hace lo mismo en cada push.
 | Para qué | Plugins |
 |---|---|
 | Recibir RTSP | `rtsp`, `rtp`, `rtpmanager`, `udp`, `tcp` |
-| Decodificar | `videoparsersbad` (h264parse/h265parse), `libav` (FFmpeg, CPU), `jpeg`, `d3d11`, `d3d12`, `nvcodec`, `qsv` (GPU) |
+| Decodificar | `videoparsersbad` (h264parse/h265parse), `libav` (FFmpeg, CPU), `jpeg` |
 | Armar el pipeline | `coreelements`, `app`, `playback` (decodebin), `typefindfunctions`, `videoconvertscale` |
 | Modo experto con audio | `audioconvert`, `audioresample` |
+
+No se incluyen plugins de GPU (`d3d11`, `d3d12`, `nvcodec`, `qsv`): GStreamer los carga al escanear
+plugins dentro del servicio de cámaras de Windows (Frame Server), y con algunos drivers eso lo
+cuelga o lo hace lento. Si ese servicio se cae, dejan de andar todas las cámaras de la PC.
 
 Todos son LGPL o licencias permisivas. **No** se incluyen x264, x265 ni otros plugins GPL.
 Si en modo experto alguien usa un elemento que no está en la lista, hay que agregarlo en
@@ -125,8 +129,8 @@ La desinstalación (Configuración de Windows → Aplicaciones) da de baja las c
 archivos sin firma digital que Microsoft no conoce. Bloqueó:
 
 - **`RtspVCam.dll`, la cámara virtual.** Con Smart App Control activo, la cámara **no funciona**.
-- `gstd3dshader-1.0-0.dll` de GStreamer, de la que dependen los 4 plugins de decodificación por GPU.
-  La decodificación por CPU funciona igual.
+- `gstd3dshader-1.0-0.dll` de GStreamer, que usaban los plugins de GPU. Desde la versión 0.1.1
+  esos plugins ya no se incluyen.
 
 Se ve en el visor de eventos: *Microsoft-Windows-CodeIntegrity/Operational*, eventos 3033/3077,
 política `{0283ac0f-fff1-49ae-ada1-8a933130cad6}`.
