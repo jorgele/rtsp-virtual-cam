@@ -192,17 +192,15 @@ namespace rvc
     }
 
     // Tramo final común: cola que descarta cuadros viejos (latencia mínima),
-    // conversión a NV12 con el tamaño de salida y el appsink interno.
-    static std::string Tail(const CameraSettings& s, bool named)
+    // conversión a NV12 (tamaño original) y el appsink interno.
+    static std::string Tail(bool named)
     {
         std::string t;
         t += "queue";
         if (named)
             t += " name=video";
         t += " max-size-buffers=1 max-size-bytes=0 max-size-time=0 leaky=downstream";
-        t += " ! videoconvert ! videoscale add-borders=true";
-        t += " ! video/x-raw,format=NV12,width=" + std::to_string(s.width) +
-             ",height=" + std::to_string(s.height) + ",pixel-aspect-ratio=1/1";
+        t += " ! videoconvert ! video/x-raw,format=NV12";
         t += " ! appsink name=" + std::string(kAppSinkName) +
              " max-buffers=1 drop=true sync=false emit-signals=false";
         return t;
@@ -219,13 +217,13 @@ namespace rvc
             std::string p;
             if (hasVideoRef)
             {
-                p = user + " " + Tail(s, true);
+                p = user + " " + Tail(true);
             }
             else
             {
                 while (!user.empty() && (user.back() == '!' || std::isspace((unsigned char)user.back())))
                     user.pop_back();
-                p = user + " ! " + Tail(s, false);
+                p = user + " ! " + Tail(false);
             }
             if (hasAudioRef)
                 p += " queue name=audio leaky=downstream ! fakesink sync=false async=false";
@@ -244,8 +242,25 @@ namespace rvc
         p += " ! application/x-rtp,media=video ! ";
         p += DecoderChain(s.decoder);
         p += " ! ";
-        p += Tail(s, false);
+        p += Tail(false);
         return p;
+    }
+
+    ImageAdjust ClampAdjust(const ImageAdjust& a)
+    {
+        auto clamp = [](int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); };
+        ImageAdjust r = a;
+        r.cropLeft = clamp(a.cropLeft, 0, 45);
+        r.cropRight = clamp(a.cropRight, 0, 45);
+        r.cropTop = clamp(a.cropTop, 0, 45);
+        r.cropBottom = clamp(a.cropBottom, 0, 45);
+        r.fisheye = clamp(a.fisheye, 0, 100);
+        r.zoom = clamp(a.zoom, 50, 300);
+        r.brightness = clamp(a.brightness, -100, 100);
+        r.contrast = clamp(a.contrast, -100, 100);
+        r.saturation = clamp(a.saturation, -100, 100);
+        r.rotation = (a.rotation == 90 || a.rotation == 180 || a.rotation == 270) ? a.rotation : 0;
+        return r;
     }
 
     std::string Validate(const CameraSettings& s)

@@ -97,6 +97,51 @@ BEGIN
 
     LTEXT           "", IDC_URL_PREVIEW, 10, 296, 323, 8, SS_ENDELLIPSIS | SS_NOPREFIX
     PUSHBUTTON      "Probar (vista previa)", IDC_TEST, 7, 310, 90, 14
+    PUSHBUTTON      "Imagen...", IDC_IMAGE, 101, 310, 60, 14
     DEFPUSHBUTTON   "Guardar", IDOK, 205, 310, 60, 14
     PUSHBUTTON      "Cancelar", IDCANCEL, 273, 310, 60, 14
+END
+
+IDD_IMAGE DIALOGEX 0, 0, 300, 272
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Imagen"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    GROUPBOX        "Recorte (porcentaje de cada borde)", -1, 7, 7, 286, 80
+    LTEXT           "Izquierda:", -1, 15, 22, 62, 8
+    CONTROL         "", IDC_CROP_L, "msctls_trackbar32", TBS_HORZ | TBS_NOTICKS | TBS_BOTH | WS_TABSTOP, 78, 19, 178, 14
+    RTEXT           "", IDC_CROP_L_VAL, 258, 22, 30, 8
+    LTEXT           "Derecha:", -1, 15, 38, 62, 8
+    CONTROL         "", IDC_CROP_R, "msctls_trackbar32", TBS_HORZ | TBS_NOTICKS | TBS_BOTH | WS_TABSTOP, 78, 35, 178, 14
+    RTEXT           "", IDC_CROP_R_VAL, 258, 38, 30, 8
+    LTEXT           "Arriba:", -1, 15, 54, 62, 8
+    CONTROL         "", IDC_CROP_T, "msctls_trackbar32", TBS_HORZ | TBS_NOTICKS | TBS_BOTH | WS_TABSTOP, 78, 51, 178, 14
+    RTEXT           "", IDC_CROP_T_VAL, 258, 54, 30, 8
+    LTEXT           "Abajo:", -1, 15, 70, 62, 8
+    CONTROL         "", IDC_CROP_B, "msctls_trackbar32", TBS_HORZ | TBS_NOTICKS | TBS_BOTH | WS_TABSTOP, 78, 67, 178, 14
+    RTEXT           "", IDC_CROP_B_VAL, 258, 70, 30, 8
+    GROUPBOX        "Lente", -1, 7, 91, 286, 48
+    LTEXT           "Ojo de pez:", -1, 15, 106, 62, 8
+    CONTROL         "", IDC_FISHEYE, "msctls_trackbar32", TBS_HORZ | TBS_NOTICKS | TBS_BOTH | WS_TABSTOP, 78, 103, 178, 14
+    RTEXT           "", IDC_FISHEYE_VAL, 258, 106, 30, 8
+    LTEXT           "Zoom:", -1, 15, 122, 62, 8
+    CONTROL         "", IDC_ZOOM, "msctls_trackbar32", TBS_HORZ | TBS_NOTICKS | TBS_BOTH | WS_TABSTOP, 78, 119, 178, 14
+    RTEXT           "", IDC_ZOOM_VAL, 258, 122, 30, 8
+    GROUPBOX        "Color", -1, 7, 143, 286, 64
+    LTEXT           "Brillo:", -1, 15, 158, 62, 8
+    CONTROL         "", IDC_BRIGHT, "msctls_trackbar32", TBS_HORZ | TBS_NOTICKS | TBS_BOTH | WS_TABSTOP, 78, 155, 178, 14
+    RTEXT           "", IDC_BRIGHT_VAL, 258, 158, 30, 8
+    LTEXT           "Contraste:", -1, 15, 174, 62, 8
+    CONTROL         "", IDC_CONTRAST, "msctls_trackbar32", TBS_HORZ | TBS_NOTICKS | TBS_BOTH | WS_TABSTOP, 78, 171, 178, 14
+    RTEXT           "", IDC_CONTRAST_VAL, 258, 174, 30, 8
+    LTEXT           "Saturación:", -1, 15, 190, 62, 8
+    CONTROL         "", IDC_SATUR, "msctls_trackbar32", TBS_HORZ | TBS_NOTICKS | TBS_BOTH | WS_TABSTOP, 78, 187, 178, 14
+    RTEXT           "", IDC_SATUR_VAL, 258, 190, 30, 8
+    LTEXT           "Girar:", -1, 15, 216, 30, 8
+    COMBOBOX        IDC_ROTATION, 48, 214, 70, 80, CBS_DROPDOWNLIST | WS_TABSTOP
+    CONTROL         "Espejar (izquierda y derecha)", IDC_MIRROR, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 130, 216, 130, 10
+    LTEXT           "Los cambios se ven en vivo en la ventana de vista previa.", -1, 7, 236, 286, 8
+    PUSHBUTTON      "Restablecer", IDC_IMG_RESET, 7, 251, 60, 14
+    DEFPUSHBUTTON   "Aceptar", IDOK, 165, 251, 60, 14
+    PUSHBUTTON      "Cancelar", IDCANCEL, 233, 251, 60, 14
 END

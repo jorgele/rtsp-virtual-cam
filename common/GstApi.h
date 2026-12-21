@@ -3,6 +3,7 @@
 // de modo que la cámara virtual funciona aunque GStreamer falte (muestra un aviso en la imagen).
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -30,6 +31,25 @@ namespace rvc
     };
     static_assert(sizeof(void*) == 8, "Solo se soporta 64 bits");
     static_assert(sizeof(GstMapInfo_) == 104, "GstMapInfo no coincide con la ABI de GStreamer");
+
+    // GstVideoMeta (gst/video/gstvideometa.h): tamaños y strides reales de cada plano del cuadro.
+    struct GstVideoMeta_
+    {
+        int32_t metaFlags;   // GstMeta.flags
+        int32_t pad_;
+        const void* info;    // GstMeta.info
+        void* buffer;
+        int32_t flags;
+        int32_t format;
+        uint32_t id;
+        uint32_t width;
+        uint32_t height;
+        uint32_t n_planes;
+        size_t offset[4];
+        int32_t stride[4];
+    };
+    static_assert(offsetof(GstVideoMeta_, offset) == 48 && offsetof(GstVideoMeta_, stride) == 80,
+                  "GstVideoMeta no coincide con la ABI de GStreamer");
 
     // GstMessage: el campo 'type' está después de GstMiniObject (64 bytes en 64 bits).
     constexpr size_t kGstMessageTypeOffset = 64;
@@ -62,6 +82,12 @@ namespace rvc
         void (*gst_object_unref)(void* object);
         void* (*gst_app_sink_try_pull_sample)(void* appsink, uint64_t timeout);
         void* (*gst_sample_get_buffer)(void* sample);
+        void* (*gst_sample_get_caps)(void* sample);
+        void* (*gst_caps_get_structure)(void* caps, unsigned index);
+        gboolean (*gst_structure_get_int)(void* structure, const char* field, int* value);
+        gboolean (*gst_structure_get_fraction)(void* structure, const char* field, int* num, int* den);
+        // Opcional (biblioteca gstvideo): puede ser nullptr.
+        GstVideoMeta_* (*gst_buffer_get_video_meta)(void* buffer);
         gboolean (*gst_buffer_map)(void* buffer, GstMapInfo_* info, int flags);
         void (*gst_buffer_unmap)(void* buffer, GstMapInfo_* info);
         void (*g_free)(void* mem);

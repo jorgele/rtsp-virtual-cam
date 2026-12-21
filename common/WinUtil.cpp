@@ -180,6 +180,19 @@ namespace rvc
         s.width = ReadInt(key, L"Width", d.width);
         s.height = ReadInt(key, L"Height", d.height);
         s.fps = ReadInt(key, L"Fps", d.fps);
+        ImageAdjust& im = s.image;
+        im.cropLeft = ReadInt(key, L"CropLeft", 0);
+        im.cropRight = ReadInt(key, L"CropRight", 0);
+        im.cropTop = ReadInt(key, L"CropTop", 0);
+        im.cropBottom = ReadInt(key, L"CropBottom", 0);
+        im.fisheye = ReadInt(key, L"Fisheye", 0);
+        im.zoom = ReadInt(key, L"Zoom", 100);
+        im.brightness = ReadInt(key, L"Brightness", 0);
+        im.contrast = ReadInt(key, L"Contrast", 0);
+        im.saturation = ReadInt(key, L"Saturation", 0);
+        im.rotation = ReadInt(key, L"Rotation", 0);
+        im.mirror = ReadInt(key, L"Mirror", 0) != 0;
+        s.image = ClampAdjust(im);
 
         DWORD size = 0;
         s.password.clear();
@@ -220,6 +233,18 @@ namespace rvc
         ok &= WriteInt(key, L"Width", s.width);
         ok &= WriteInt(key, L"Height", s.height);
         ok &= WriteInt(key, L"Fps", s.fps);
+        const ImageAdjust& im = s.image;
+        ok &= WriteInt(key, L"CropLeft", im.cropLeft);
+        ok &= WriteInt(key, L"CropRight", im.cropRight);
+        ok &= WriteInt(key, L"CropTop", im.cropTop);
+        ok &= WriteInt(key, L"CropBottom", im.cropBottom);
+        ok &= WriteInt(key, L"Fisheye", im.fisheye);
+        ok &= WriteInt(key, L"Zoom", im.zoom);
+        ok &= WriteInt(key, L"Brightness", im.brightness);
+        ok &= WriteInt(key, L"Contrast", im.contrast);
+        ok &= WriteInt(key, L"Saturation", im.saturation);
+        ok &= WriteInt(key, L"Rotation", im.rotation);
+        ok &= WriteInt(key, L"Mirror", im.mirror ? 1 : 0);
 
         std::vector<BYTE> blob = Protect(s.password);
         if (!s.password.empty() && blob.empty())

@@ -27,7 +27,21 @@ del fabricante).
 3. Pulse **Probar (vista previa)**. Debería ver la imagen de la cámara.
 4. Pulse **Guardar**.
 
-## 3. Usarla
+## 3. Ajustar la imagen (opcional)
+
+En la ventana de la cámara, pulse **Imagen...**. Se abre la vista previa y cada cambio se ve en
+el momento:
+
+- **Recorte**: cuánto sacar de cada borde (izquierda, derecha, arriba, abajo).
+- **Ojo de pez**: endereza las líneas que se ven curvas en los bordes. Súbalo hasta que las
+  paredes o los marcos de las puertas queden rectos.
+- **Zoom**: acerca la imagen. Por debajo de 100 % aleja y se ven los bordes negros.
+- **Brillo**, **Contraste** y **Saturación** (intensidad de los colores).
+- **Girar** y **Espejar**: por si la cámara está instalada de costado o al revés.
+
+**Restablecer** vuelve todo a como venía. Pulse **Aceptar** y después **Guardar**.
+
+## 4. Usarla
 
 Abra Zoom, Teams, Meet o la app **Cámara** de Windows y elija la cámara con el nombre que le puso.
 Si la aplicación ya estaba abierta, ciérrela y vuelva a abrirla.

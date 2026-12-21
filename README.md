@@ -91,7 +91,7 @@ Si no termina en `video.`, la salida del último elemento se conecta automática
 ## Cómo funciona
 
 ```
-Cámara IP --RTSP--> GStreamer (rtspsrc ! decodebin ! NV12) --> RtspVCam.dll (media source MF)
+Cámara IP --RTSP--> GStreamer (rtspsrc ! decodebin ! NV12) --> ImageProcessor --> RtspVCam.dll (media source MF)
                                                                     |
                                 Windows Frame Server <--------------+
                                          |
@@ -102,6 +102,9 @@ Cámara IP --RTSP--> GStreamer (rtspsrc ! decodebin ! NV12) --> RtspVCam.dll (me
   Frame Server* lo carga y la DLL entrega cuadros NV12 o RGB32.
 - `common/`: construcción de URL y pipelines, carga dinámica de GStreamer (no hace falta el SDK
   para compilar), receptor RTSP con reconexión y conversiones de color.
+- `common/ImageProcessor`: recorte, ojo de pez, zoom, giro, espejo, escalado al tamaño de salida
+  y brillo/contraste/saturación en una sola pasada con una tabla precalculada. El log del servicio
+  muestra cuánto tarda por cuadro ("Procesamiento de imagen: ... ms").
 - `config/`: `RtspCamConfig.exe`, que guarda la configuración en `HKLM\SOFTWARE\RtspVirtualCam`,
   registra las cámaras con `MFCreateVirtualCamera` y ofrece vista previa.
 - `installer/`: instalador Inno Setup y scripts de la versión portable.

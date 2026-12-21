@@ -3,12 +3,14 @@
 #pragma once
 
 #include "CameraSettings.h"
+#include "ImageProcessor.h"
 
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -52,6 +54,9 @@ namespace rvc
         // Antigüedad del último cuadro recibido (o un valor grande si nunca hubo uno).
         std::chrono::milliseconds LastFrameAge() const;
 
+        // Cambia recorte, ojo de pez, color, etc. en vivo (se aplica desde el próximo cuadro).
+        void SetImageAdjust(const ImageAdjust& adjust);
+
         ReceiverState GetState(std::string* message = nullptr) const;
         uint64_t FramesReceived() const { return m_frames.load(); }
 
@@ -60,6 +65,7 @@ namespace rvc
         bool RunPipelineOnce();
         void SetState(ReceiverState state, const std::string& message);
         bool SleepInterruptible(std::chrono::milliseconds duration);
+        bool ProcessSample(const struct GstApi* gst, void* sample, bool& sizeWarned);
 
         CameraSettings m_settings;
         std::string m_gstBinDir;
@@ -73,6 +79,13 @@ namespace rvc
         uint64_t m_seq = 0;
         Clock::time_point m_lastFrameTime{};
         std::atomic<uint64_t> m_frames{ 0 };
+
+        std::unique_ptr<ImageProcessor> m_processor;  // solo lo usa el hilo del receptor
+        std::mutex m_adjustLock;
+        ImageAdjust m_adjust;
+        bool m_adjustChanged = false;
+        Clock::duration m_processTime{};
+        int m_processCount = 0;
 
         mutable std::mutex m_stateLock;
         ReceiverState m_state = ReceiverState::Stopped;

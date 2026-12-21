@@ -21,6 +21,95 @@ namespace rvc
     {
         m_front.resize(FrameSize());
         m_back.resize(FrameSize());
+        m_processor = std::make_unique<ImageProcessor>(settings.width, settings.height);
+        m_processor->SetAdjust(settings.image);
+        m_adjust = settings.image;
+    }
+
+    void RtspReceiver::SetImageAdjust(const ImageAdjust& adjust)
+    {
+        std::lock_guard<std::mutex> lock(m_adjustLock);
+        m_adjust = adjust;
+        m_adjustChanged = true;
+    }
+
+    // Lee el cuadro NV12 (tamaño original) del sample y lo procesa al tamaño de salida en m_back.
+    bool RtspReceiver::ProcessSample(const GstApi* gst, void* sample, bool& sizeWarned)
+    {
+        void* caps = gst->gst_sample_get_caps(sample);
+        void* st = caps ? gst->gst_caps_get_structure(caps, 0) : nullptr;
+        int w = 0, h = 0, parN = 1, parD = 1;
+        if (!st || !gst->gst_structure_get_int(st, "width", &w) || !gst->gst_structure_get_int(st, "height", &h) ||
+            w < 2 || h < 2)
+        {
+            if (!sizeWarned)
+                Log("[%s] Cuadro sin tamaño en los caps", m_settings.name.c_str());
+            sizeWarned = true;
+            return false;
+        }
+        if (!gst->gst_structure_get_fraction(st, "pixel-aspect-ratio", &parN, &parD) || parN <= 0 || parD <= 0)
+            parN = parD = 1;
+
+        void* buffer = gst->gst_sample_get_buffer(sample);
+        GstMapInfo_ map{};
+        if (!buffer || !gst->gst_buffer_map(buffer, &map, GST_MAP_READ_))
+            return false;
+
+        // Disposición estándar de NV12 en GStreamer; si el cuadro trae GstVideoMeta, se usa esa.
+        auto roundUp = [](size_t v, size_t a) { return (v + a - 1) / a * a; };
+        size_t yStride = roundUp((size_t)w, 4), uvStride = yStride;
+        size_t uvOffset = yStride * roundUp((size_t)h, 2);
+        if (gst->gst_buffer_get_video_meta)
+        {
+            if (const GstVideoMeta_* meta = gst->gst_buffer_get_video_meta(buffer))
+            {
+                if (meta->n_planes >= 2 && meta->stride[0] > 0 && meta->stride[1] > 0)
+                {
+                    yStride = (size_t)meta->stride[0];
+                    uvStride = (size_t)meta->stride[1];
+                    uvOffset = meta->offset[1];
+                }
+            }
+        }
+        const size_t needed = uvOffset + uvStride * (size_t)((h + 1) / 2);
+        bool ok = map.size >= needed && yStride >= (size_t)w && uvStride >= roundUp((size_t)w, 2);
+        if (ok)
+        {
+            {
+                std::lock_guard<std::mutex> lock(m_adjustLock);
+                if (m_adjustChanged)
+                {
+                    m_processor->SetAdjust(m_adjust);
+                    m_adjustChanged = false;
+                }
+            }
+            Nv12View view;
+            view.y = map.data;
+            view.uv = map.data + uvOffset;
+            view.yStride = (ptrdiff_t)yStride;
+            view.uvStride = (ptrdiff_t)uvStride;
+            view.width = w;
+            view.height = h;
+            view.parN = parN;
+            view.parD = parD;
+            auto t0 = Clock::now();
+            m_processor->Process(view, m_back.data());
+            m_processTime += Clock::now() - t0;
+            if (++m_processCount == 300)
+            {
+                Log("[%s] Procesamiento de imagen: %.2f ms por cuadro (%dx%d -> %dx%d)", m_settings.name.c_str(),
+                    std::chrono::duration<double, std::milli>(m_processTime).count() / m_processCount, w, h,
+                    m_settings.width, m_settings.height);
+            }
+        }
+        else if (!sizeWarned)
+        {
+            sizeWarned = true;
+            Log("[%s] Cuadro de tamaño inesperado: %zu bytes para %dx%d (se esperaban %zu)", m_settings.name.c_str(),
+                map.size, w, h, needed);
+        }
+        gst->gst_buffer_unmap(buffer, &map);
+        return ok;
     }
 
     RtspReceiver::~RtspReceiver()
@@ -172,7 +261,6 @@ namespace rvc
 
         auto started = Clock::now();
         auto lastFrame = Clock::now();
-        const size_t expected = FrameSize();
         bool sizeWarned = false;
 
         while (!m_stop)
@@ -180,34 +268,22 @@ namespace rvc
             void* sample = gst->gst_app_sink_try_pull_sample(sink, 100 * GST_MSECOND_);
             if (sample)
             {
-                void* buffer = gst->gst_sample_get_buffer(sample);
-                GstMapInfo_ map{};
-                if (buffer && gst->gst_buffer_map(buffer, &map, GST_MAP_READ_))
+                if (ProcessSample(gst, sample, sizeWarned))
                 {
-                    if (map.size >= expected)
                     {
-                        std::memcpy(m_back.data(), map.data, expected);
-                        {
-                            std::lock_guard<std::mutex> lock(m_frameLock);
-                            std::swap(m_front, m_back);
-                            m_seq++;
-                            m_lastFrameTime = Clock::now();
-                        }
-                        m_frameCv.notify_all();
-                        m_frames++;
-                        lastFrame = Clock::now();
-                        if (!hadFrames)
-                        {
-                            hadFrames = true;
-                            SetState(ReceiverState::Playing, "Recibiendo video de " + where);
-                        }
+                        std::lock_guard<std::mutex> lock(m_frameLock);
+                        std::swap(m_front, m_back);
+                        m_seq++;
+                        m_lastFrameTime = Clock::now();
                     }
-                    else if (!sizeWarned)
+                    m_frameCv.notify_all();
+                    m_frames++;
+                    lastFrame = Clock::now();
+                    if (!hadFrames)
                     {
-                        sizeWarned = true;
-                        Log("[%s] Tamaño de cuadro inesperado: %zu (esperado %zu)", m_settings.name.c_str(), map.size, expected);
+                        hadFrames = true;
+                        SetState(ReceiverState::Playing, "Recibiendo video de " + where);
                     }
-                    gst->gst_buffer_unmap(buffer, &map);
                 }
                 gst->gst_mini_object_unref(sample);
             }

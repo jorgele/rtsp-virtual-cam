@@ -173,6 +173,20 @@ namespace preview
         g_state.reset();
     }
 
+    bool IsOpen()
+    {
+        return g_state && g_state->hwnd;
+    }
+
+    void SetImageAdjust(const rvc::ImageAdjust& adjust)
+    {
+        if (g_state && g_state->receiver)
+        {
+            g_state->settings.image = adjust;
+            g_state->receiver->SetImageAdjust(adjust);
+        }
+    }
+
     void Show(HWND owner, const rvc::CameraSettings& settings, const std::string& gstBinDir)
     {
         Close();

@@ -151,7 +151,151 @@ namespace
         int fps = ComboSel(dlg, IDC_FPS);
         s.fps = kFpsValues[fps >= 0 ? fps : 4];
         s.latencyMs = GetInt(dlg, IDC_LATENCY, 0);
+        // Los ajustes de imagen se editan en la ventana "Imagen" y se guardan en los datos del diálogo.
+        if (auto* data = reinterpret_cast<CameraDialogData*>(GetWindowLongPtrW(dlg, DWLP_USER)))
+            s.image = data->settings.image;
         return s;
+    }
+
+    // ---------------------------------------------------------------- ventana "Imagen"
+
+    struct ImageDialogData
+    {
+        rvc::CameraSettings settings;  // para abrir la vista previa si no está abierta
+        rvc::ImageAdjust adjust;
+        rvc::ImageAdjust original;
+    };
+
+    struct SliderSpec
+    {
+        int id;
+        int min;
+        int max;
+        int rvc::ImageAdjust::*field;
+        const wchar_t* suffix;
+    };
+
+    const SliderSpec kSliders[] = {
+        { IDC_CROP_L, 0, 45, &rvc::ImageAdjust::cropLeft, L" %" },
+        { IDC_CROP_R, 0, 45, &rvc::ImageAdjust::cropRight, L" %" },
+        { IDC_CROP_T, 0, 45, &rvc::ImageAdjust::cropTop, L" %" },
+        { IDC_CROP_B, 0, 45, &rvc::ImageAdjust::cropBottom, L" %" },
+        { IDC_FISHEYE, 0, 100, &rvc::ImageAdjust::fisheye, L"" },
+        { IDC_ZOOM, 50, 300, &rvc::ImageAdjust::zoom, L" %" },
+        { IDC_BRIGHT, -100, 100, &rvc::ImageAdjust::brightness, L"" },
+        { IDC_CONTRAST, -100, 100, &rvc::ImageAdjust::contrast, L"" },
+        { IDC_SATUR, -100, 100, &rvc::ImageAdjust::saturation, L"" },
+    };
+    const int kRotations[] = { 0, 90, 180, 270 };
+
+    void ShowImageValues(HWND dlg, const rvc::ImageAdjust& a)
+    {
+        for (const auto& sp : kSliders)
+        {
+            std::wstring text = std::to_wstring(a.*sp.field) + sp.suffix;
+            SetDlgItemTextW(dlg, sp.id + IDC_VALUE_OFFSET, text.c_str());
+        }
+    }
+
+    void WriteImageControls(HWND dlg, const rvc::ImageAdjust& a)
+    {
+        for (const auto& sp : kSliders)
+            SendDlgItemMessageW(dlg, sp.id, TBM_SETPOS, TRUE, a.*sp.field);
+        int rot = 0;
+        for (int i = 0; i < (int)std::size(kRotations); i++)
+        {
+            if (kRotations[i] == a.rotation)
+                rot = i;
+        }
+        ComboSetSel(dlg, IDC_ROTATION, rot);
+        CheckDlgButton(dlg, IDC_MIRROR, a.mirror ? BST_CHECKED : BST_UNCHECKED);
+        ShowImageValues(dlg, a);
+    }
+
+    rvc::ImageAdjust ReadImageControls(HWND dlg)
+    {
+        rvc::ImageAdjust a;
+        for (const auto& sp : kSliders)
+            a.*sp.field = (int)SendDlgItemMessageW(dlg, sp.id, TBM_GETPOS, 0, 0);
+        int rot = ComboSel(dlg, IDC_ROTATION);
+        a.rotation = kRotations[rot >= 0 && rot < (int)std::size(kRotations) ? rot : 0];
+        a.mirror = IsDlgButtonChecked(dlg, IDC_MIRROR) == BST_CHECKED;
+        return rvc::ClampAdjust(a);
+    }
+
+    void ApplyImageControls(HWND dlg)
+    {
+        auto* data = reinterpret_cast<ImageDialogData*>(GetWindowLongPtrW(dlg, DWLP_USER));
+        if (!data)
+            return;
+        data->adjust = ReadImageControls(dlg);
+        ShowImageValues(dlg, data->adjust);
+        preview::SetImageAdjust(data->adjust);
+    }
+
+    INT_PTR CALLBACK ImageDialogProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
+    {
+        switch (msg)
+        {
+        case WM_INITDIALOG:
+        {
+            auto* data = reinterpret_cast<ImageDialogData*>(lp);
+            SetWindowLongPtrW(dlg, DWLP_USER, (LONG_PTR)data);
+            for (const auto& sp : kSliders)
+            {
+                SendDlgItemMessageW(dlg, sp.id, TBM_SETRANGEMIN, FALSE, sp.min);
+                SendDlgItemMessageW(dlg, sp.id, TBM_SETRANGEMAX, FALSE, sp.max);
+                SendDlgItemMessageW(dlg, sp.id, TBM_SETPAGESIZE, 0, (sp.max - sp.min) / 20);
+            }
+            ComboAdd(dlg, IDC_ROTATION, L"No");
+            ComboAdd(dlg, IDC_ROTATION, L"90° a la derecha");
+            ComboAdd(dlg, IDC_ROTATION, L"180°");
+            ComboAdd(dlg, IDC_ROTATION, L"90° a la izquierda");
+            WriteImageControls(dlg, data->adjust);
+
+            // La vista previa muestra los cambios en vivo.
+            if (preview::IsOpen())
+                preview::SetImageAdjust(data->adjust);
+            else
+                preview::Show(GetParent(dlg), data->settings, CurrentGstBinDir());
+            SetForegroundWindow(dlg);
+            return TRUE;
+        }
+        case WM_HSCROLL:
+            ApplyImageControls(dlg);
+            return TRUE;
+        case WM_COMMAND:
+        {
+            int id = LOWORD(wp);
+            int code = HIWORD(wp);
+            if ((id == IDC_ROTATION && code == CBN_SELCHANGE) || id == IDC_MIRROR)
+            {
+                ApplyImageControls(dlg);
+                return TRUE;
+            }
+            if (id == IDC_IMG_RESET)
+            {
+                WriteImageControls(dlg, rvc::ImageAdjust{});
+                ApplyImageControls(dlg);
+                return TRUE;
+            }
+            if (id == IDOK)
+            {
+                ApplyImageControls(dlg);
+                EndDialog(dlg, IDOK);
+                return TRUE;
+            }
+            if (id == IDCANCEL)
+            {
+                auto* data = reinterpret_cast<ImageDialogData*>(GetWindowLongPtrW(dlg, DWLP_USER));
+                preview::SetImageAdjust(data->original);
+                EndDialog(dlg, IDCANCEL);
+                return TRUE;
+            }
+            break;
+        }
+        }
+        return FALSE;
     }
 
     void UpdateCameraDialog(HWND dlg)
@@ -266,6 +410,26 @@ namespace
                     return TRUE;
                 }
                 preview::Show(dlg, s, CurrentGstBinDir());
+                return TRUE;
+            }
+            if (id == IDC_IMAGE)
+            {
+                rvc::CameraSettings s = ReadCameraDialog(dlg);
+                std::string err = rvc::Validate(s);
+                if (!err.empty())
+                {
+                    ShowError(dlg, Utf8ToWide(err));
+                    return TRUE;
+                }
+                ImageDialogData img;
+                img.settings = s;
+                img.adjust = s.image;
+                img.original = s.image;
+                if (DialogBoxParamW(g_instance, MAKEINTRESOURCEW(IDD_IMAGE), dlg, ImageDialogProc, (LPARAM)&img) == IDOK)
+                {
+                    auto* data = reinterpret_cast<CameraDialogData*>(GetWindowLongPtrW(dlg, DWLP_USER));
+                    data->settings.image = img.adjust;
+                }
                 return TRUE;
             }
             if (id == IDOK)
@@ -607,7 +771,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR cmdLine, int)
     }
     else
     {
-        INITCOMMONCONTROLSEX icc{ sizeof(icc), ICC_LISTVIEW_CLASSES | ICC_STANDARD_CLASSES };
+        INITCOMMONCONTROLSEX icc{ sizeof(icc), ICC_LISTVIEW_CLASSES | ICC_STANDARD_CLASSES | ICC_BAR_CLASSES };
         InitCommonControlsEx(&icc);
         DialogBoxParamW(instance, MAKEINTRESOURCEW(IDD_MAIN), nullptr, MainDialogProc, 0);
     }

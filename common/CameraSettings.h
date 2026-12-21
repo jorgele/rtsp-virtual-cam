@@ -19,6 +19,34 @@ namespace rvc
         H265Cpu = 4,   // rtph265depay ! h265parse ! avdec_h265
     };
 
+    // Ajustes de imagen que aplica el programa a cada cuadro (ver ImageProcessor).
+    struct ImageAdjust
+    {
+        int cropLeft = 0;     // % recortado de cada borde de la imagen de la cámara (0..45)
+        int cropRight = 0;
+        int cropTop = 0;
+        int cropBottom = 0;
+        int fisheye = 0;      // corrección de ojo de pez (0..100)
+        int zoom = 100;       // % (50..300)
+        int brightness = 0;   // -100..100
+        int contrast = 0;     // -100..100
+        int saturation = 0;   // -100..100
+        int rotation = 0;     // 0, 90, 180 o 270 (sentido horario)
+        bool mirror = false;  // espejo horizontal
+
+        bool operator==(const ImageAdjust& o) const
+        {
+            return cropLeft == o.cropLeft && cropRight == o.cropRight && cropTop == o.cropTop &&
+                   cropBottom == o.cropBottom && fisheye == o.fisheye && zoom == o.zoom &&
+                   brightness == o.brightness && contrast == o.contrast && saturation == o.saturation &&
+                   rotation == o.rotation && mirror == o.mirror;
+        }
+        bool operator!=(const ImageAdjust& o) const { return !(*this == o); }
+    };
+
+    // Lleva los valores a sus rangos válidos (configuraciones dañadas o editadas a mano).
+    ImageAdjust ClampAdjust(const ImageAdjust& a);
+
     struct CameraSettings
     {
         // Identidad
@@ -46,6 +74,8 @@ namespace rvc
         int width = 1280;
         int height = 720;
         int fps = 30;
+
+        ImageAdjust image;
     };
 
     struct BrandTemplate
@@ -85,8 +115,9 @@ namespace rvc
     // URL para mostrar al usuario: rtsp://usuario:****@ip:554/ruta
     std::string BuildDisplayUrl(const CameraSettings& s);
 
-    // Pipeline completo que termina en el appsink interno (nombre kAppSinkName),
-    // con salida NV12 de width x height.
+    // Pipeline completo que termina en el appsink interno (nombre kAppSinkName), con salida NV12
+    // del tamaño original de la cámara. El escalado a width x height, el recorte, el giro y las
+    // correcciones de imagen los hace ImageProcessor.
     constexpr const char* kAppSinkName = "rtspvcam_sink";
     std::string BuildPipeline(const CameraSettings& s);
 

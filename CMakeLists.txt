@@ -16,6 +16,7 @@ set(COMMON_SOURCES
     common/CameraSettings.cpp
     common/ColorConvert.cpp
     common/GstApi.cpp
+    common/ImageProcessor.cpp
     common/Log.cpp
     common/RtspReceiver.cpp
 )
@@ -36,6 +37,10 @@ add_test(NAME settings_tests COMMAND settings_tests)
 add_executable(color_tests tests/color_tests.cpp)
 target_link_libraries(color_tests PRIVATE rvc_common)
 add_test(NAME color_tests COMMAND color_tests)
+
+add_executable(image_tests tests/image_tests.cpp)
+target_link_libraries(image_tests PRIVATE rvc_common)
+add_test(NAME image_tests COMMAND image_tests)
 
 if(NOT WIN32)
     # Prueba de integración contra un servidor RTSP real (tests/fake_camera.py)

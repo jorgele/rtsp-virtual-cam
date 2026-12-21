@@ -159,6 +159,10 @@ namespace rvc
                 Bind(gst, a.gst_mini_object_unref, "gst_mini_object_unref", e) &&
                 Bind(gst, a.gst_object_unref, "gst_object_unref", e) &&
                 Bind(gst, a.gst_sample_get_buffer, "gst_sample_get_buffer", e) &&
+                Bind(gst, a.gst_sample_get_caps, "gst_sample_get_caps", e) &&
+                Bind(gst, a.gst_caps_get_structure, "gst_caps_get_structure", e) &&
+                Bind(gst, a.gst_structure_get_int, "gst_structure_get_int", e) &&
+                Bind(gst, a.gst_structure_get_fraction, "gst_structure_get_fraction", e) &&
                 Bind(gst, a.gst_buffer_map, "gst_buffer_map", e) &&
                 Bind(gst, a.gst_buffer_unmap, "gst_buffer_unmap", e) &&
                 Bind(app, a.gst_app_sink_try_pull_sample, "gst_app_sink_try_pull_sample", e) &&
@@ -166,6 +170,10 @@ namespace rvc
                 Bind(glib, a.g_error_free, "g_error_free", e);
             if (!ok)
                 return;
+
+            // Opcional: strides reales del cuadro (si falta, se usa la disposición estándar de NV12).
+            if (LibHandle video = OpenLib(binDir, "gstvideo-1.0-0.dll", "libgstvideo-1.0.so.0"))
+                a.gst_buffer_get_video_meta = reinterpret_cast<GstVideoMeta_* (*)(void*)>(Sym(video, "gst_buffer_get_video_meta"));
 
             GError_* err = nullptr;
             if (!a.gst_init_check(nullptr, nullptr, &err))

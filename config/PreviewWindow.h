@@ -10,4 +10,7 @@ namespace preview
     // Abre (o reemplaza) la ventana de vista previa para esta configuración.
     void Show(HWND owner, const rvc::CameraSettings& settings, const std::string& gstBinDir);
     void Close();
+    bool IsOpen();
+    // Aplica en vivo los ajustes de imagen a la vista previa abierta.
+    void SetImageAdjust(const rvc::ImageAdjust& adjust);
 }
