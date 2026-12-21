@@ -22,11 +22,13 @@ namespace rvc
     // Ajustes de imagen que aplica el programa a cada cuadro (ver ImageProcessor).
     struct ImageAdjust
     {
-        int cropLeft = 0;     // % recortado de cada borde de la imagen de la cámara (0..45)
+        // Recorte de cada borde, en milésimas (0..900) de la imagen ya corregida y girada.
+        // Siempre queda visible al menos el 5 % de cada lado.
+        int cropLeft = 0;
         int cropRight = 0;
         int cropTop = 0;
         int cropBottom = 0;
-        int fisheye = 0;      // corrección de ojo de pez (0..100)
+        int fisheye = 0;      // ojo de pez: > 0 corrige (endereza), < 0 acentúa (-100..100)
         int zoom = 100;       // % (50..300)
         int brightness = 0;   // -100..100
         int contrast = 0;     // -100..100

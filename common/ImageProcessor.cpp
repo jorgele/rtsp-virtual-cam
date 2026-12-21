@@ -10,7 +10,8 @@ namespace rvc
     {
         constexpr uint8_t kBlackY = 16;
         constexpr uint8_t kBlackUv = 128;
-        // Fuerza máxima de la corrección de ojo de pez (modelo de división: r' = r / (1 + k r²)).
+        // Fuerza máxima del ojo de pez (modelo de división: r' = r / (1 + k r²)); k > 0 corrige,
+        // k < 0 acentúa.
         constexpr double kMaxFisheye = 0.8;
 
         uint8_t Clamp8(double v, int lo, int hi)
@@ -120,26 +121,33 @@ namespace rvc
         const bool swap = a.rotation == 90 || a.rotation == 270;
         const double oW = swap ? sh : sw, oH = swap ? sw : sh;  // ya girada (como la ve el usuario)
 
-        // Zona visible tras el recorte, ajustada a la salida sin deformar y con el zoom.
-        const double cx0 = oW * a.cropLeft / 100.0, cx1 = oW * (1.0 - a.cropRight / 100.0);
-        const double cy0 = oH * a.cropTop / 100.0, cy1 = oH * (1.0 - a.cropBottom / 100.0);
+        // (u, v): punto de la imagen ya corregida, del mismo tamaño que la original girada.
+        // El recorte es un rectángulo recto sobre esa imagen corregida; se ajusta a la salida sin
+        // deformar y con el zoom.
+        const double cx0 = oW * a.cropLeft / 1000.0, cx1 = oW * (1.0 - a.cropRight / 1000.0);
+        const double cy0 = oH * a.cropTop / 1000.0, cy1 = oH * (1.0 - a.cropBottom / 1000.0);
         const double scale = std::min(m_outW / (cx1 - cx0), m_outH / (cy1 - cy0)) * a.zoom / 100.0;
         double u = (cx0 + cx1) / 2 + (outX - m_outW / 2.0) / scale;
         double v = (cy0 + cy1) / 2 + (outY - m_outH / 2.0) / scale;
+        if (u < cx0 || u > cx1 || v < cy0 || v > cy1)
+            return false;
 
-        // Ojo de pez: cada punto se toma de un radio menor de la imagen original, lo que estira los
-        // bordes y endereza las líneas curvadas hacia afuera (distorsión de barril).
-        if (a.fisheye > 0)
+        // Ojo de pez: con k > 0 cada punto se toma de un radio menor de la original (estira los
+        // bordes y endereza la distorsión de barril); con k < 0, de un radio mayor (la acentúa).
+        if (a.fisheye != 0)
         {
             const double k = kMaxFisheye * a.fisheye / 100.0;
             const double dx = u - oW / 2, dy = v - oH / 2;
             const double r2 = (dx * dx + dy * dy) / (0.25 * (oW * oW + oH * oH));
-            const double f = 1.0 / (1.0 + k * r2);
+            const double den = 1.0 + k * r2;
+            if (den < 0.05)
+                return false;
+            const double f = 1.0 / den;
             u = oW / 2 + dx * f;
             v = oH / 2 + dy * f;
         }
-
-        if (u < cx0 || u > cx1 || v < cy0 || v > cy1)
+        // fuera de la imagen original (bordes al acentuar el ojo de pez o con zoom menor a 100 %)
+        if (u < 0 || u > oW || v < 0 || v > oH)
             return false;
 
         if (a.mirror)
@@ -164,8 +172,8 @@ namespace rvc
         const double sw = srcW * par, sh = srcH;
         const bool swap = a.rotation == 90 || a.rotation == 270;
         const double oW = swap ? sh : sw, oH = swap ? sw : sh;
-        const double cw = oW * (1.0 - (a.cropLeft + a.cropRight) / 100.0);
-        const double ch = oH * (1.0 - (a.cropTop + a.cropBottom) / 100.0);
+        const double cw = oW * (1.0 - (a.cropLeft + a.cropRight) / 1000.0);
+        const double ch = oH * (1.0 - (a.cropTop + a.cropBottom) / 1000.0);
         const double scale = std::min(m_outW / cw, m_outH / ch) * a.zoom / 100.0;
         const double ratio = 1.0 / scale;  // píxeles originales por píxel de salida
         if (ratio >= 4.0 && srcW >= 8 && srcH >= 8)

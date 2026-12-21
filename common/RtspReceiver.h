@@ -57,6 +57,9 @@ namespace rvc
         // Cambia recorte, ojo de pez, color, etc. en vivo (se aplica desde el próximo cuadro).
         void SetImageAdjust(const ImageAdjust& adjust);
 
+        // Tamaño de la imagen que manda la cámara (antes de procesarla). false si aún no llegó nada.
+        bool GetSourceSize(int& width, int& height, double& pixelAspect) const;
+
         ReceiverState GetState(std::string* message = nullptr) const;
         uint64_t FramesReceived() const { return m_frames.load(); }
 
@@ -84,6 +87,7 @@ namespace rvc
         std::mutex m_adjustLock;
         ImageAdjust m_adjust;
         bool m_adjustChanged = false;
+        std::atomic<int> m_srcW{ 0 }, m_srcH{ 0 }, m_parN{ 1 }, m_parD{ 1 };
         Clock::duration m_processTime{};
         int m_processCount = 0;
 

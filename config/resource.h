@@ -39,21 +39,13 @@
 #define IDC_SHOW_PASSWORD   1122
 #define IDC_IMAGE           1123
 
-// Ventana "Imagen": controles deslizables (1201..1209) y su valor (1221..1229)
-#define IDC_CROP_L          1201
-#define IDC_CROP_R          1202
-#define IDC_CROP_T          1203
-#define IDC_CROP_B          1204
+// Ventana "Imagen": controles deslizables (1205..1209) y su valor (1225..1229)
 #define IDC_FISHEYE         1205
 #define IDC_ZOOM            1206
 #define IDC_BRIGHT          1207
 #define IDC_CONTRAST        1208
 #define IDC_SATUR           1209
 #define IDC_VALUE_OFFSET    20   // IDC_xxx_VAL = IDC_xxx + IDC_VALUE_OFFSET
-#define IDC_CROP_L_VAL      1221
-#define IDC_CROP_R_VAL      1222
-#define IDC_CROP_T_VAL      1223
-#define IDC_CROP_B_VAL      1224
 #define IDC_FISHEYE_VAL     1225
 #define IDC_ZOOM_VAL        1226
 #define IDC_BRIGHT_VAL      1227
@@ -62,3 +54,7 @@
 #define IDC_ROTATION        1240
 #define IDC_MIRROR          1241
 #define IDC_IMG_RESET       1242
+#define IDC_CROP_SHOW       1244
+#define IDC_CROP_ASPECT     1245
+#define IDC_CROP_INFO       1246
+#define IDC_CROP_RESET      1247

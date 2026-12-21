@@ -164,6 +164,7 @@ namespace
         rvc::CameraSettings settings;  // para abrir la vista previa si no está abierta
         rvc::ImageAdjust adjust;
         rvc::ImageAdjust original;
+        HWND dlg = nullptr;
     };
 
     struct SliderSpec
@@ -176,17 +177,20 @@ namespace
     };
 
     const SliderSpec kSliders[] = {
-        { IDC_CROP_L, 0, 45, &rvc::ImageAdjust::cropLeft, L" %" },
-        { IDC_CROP_R, 0, 45, &rvc::ImageAdjust::cropRight, L" %" },
-        { IDC_CROP_T, 0, 45, &rvc::ImageAdjust::cropTop, L" %" },
-        { IDC_CROP_B, 0, 45, &rvc::ImageAdjust::cropBottom, L" %" },
-        { IDC_FISHEYE, 0, 100, &rvc::ImageAdjust::fisheye, L"" },
+        { IDC_FISHEYE, -100, 100, &rvc::ImageAdjust::fisheye, L"" },
         { IDC_ZOOM, 50, 300, &rvc::ImageAdjust::zoom, L" %" },
         { IDC_BRIGHT, -100, 100, &rvc::ImageAdjust::brightness, L"" },
         { IDC_CONTRAST, -100, 100, &rvc::ImageAdjust::contrast, L"" },
         { IDC_SATUR, -100, 100, &rvc::ImageAdjust::saturation, L"" },
     };
     const int kRotations[] = { 0, 90, 180, 270 };
+
+    std::wstring Permille(int v)
+    {
+        wchar_t buf[32];
+        swprintf_s(buf, L"%d,%d %%", v / 10, v % 10);
+        return buf;
+    }
 
     void ShowImageValues(HWND dlg, const rvc::ImageAdjust& a)
     {
@@ -195,6 +199,11 @@ namespace
             std::wstring text = std::to_wstring(a.*sp.field) + sp.suffix;
             SetDlgItemTextW(dlg, sp.id + IDC_VALUE_OFFSET, text.c_str());
         }
+        std::wstring crop = (a.cropLeft || a.cropRight || a.cropTop || a.cropBottom)
+                                ? L"Izq. " + Permille(a.cropLeft) + L"   Der. " + Permille(a.cropRight) + L"   Arr. " +
+                                      Permille(a.cropTop) + L"   Ab. " + Permille(a.cropBottom)
+                                : L"Sin recorte";
+        SetDlgItemTextW(dlg, IDC_CROP_INFO, crop.c_str());
     }
 
     void WriteImageControls(HWND dlg, const rvc::ImageAdjust& a)
@@ -212,9 +221,10 @@ namespace
         ShowImageValues(dlg, a);
     }
 
-    rvc::ImageAdjust ReadImageControls(HWND dlg)
+    // Lee los controles; el recorte no tiene controles propios (se edita en la vista previa).
+    rvc::ImageAdjust ReadImageControls(HWND dlg, const rvc::ImageAdjust& current)
     {
-        rvc::ImageAdjust a;
+        rvc::ImageAdjust a = current;
         for (const auto& sp : kSliders)
             a.*sp.field = (int)SendDlgItemMessageW(dlg, sp.id, TBM_GETPOS, 0, 0);
         int rot = ComboSel(dlg, IDC_ROTATION);
@@ -223,12 +233,34 @@ namespace
         return rvc::ClampAdjust(a);
     }
 
+    ImageDialogData* ImageData(HWND dlg)
+    {
+        return reinterpret_cast<ImageDialogData*>(GetWindowLongPtrW(dlg, DWLP_USER));
+    }
+
+    // Activa la edición del recorte en la vista previa según las casillas.
+    void UpdateCropEditing(HWND dlg)
+    {
+        ImageDialogData* data = ImageData(dlg);
+        bool show = IsDlgButtonChecked(dlg, IDC_CROP_SHOW) == BST_CHECKED;
+        bool aspect = IsDlgButtonChecked(dlg, IDC_CROP_ASPECT) == BST_CHECKED;
+        EnableWindow(GetDlgItem(dlg, IDC_CROP_ASPECT), show);
+        preview::SetCropEditing(show, aspect, [data](const rvc::ImageAdjust& a) {
+            // la vista previa cambió el recorte arrastrando el recuadro
+            data->adjust.cropLeft = a.cropLeft;
+            data->adjust.cropRight = a.cropRight;
+            data->adjust.cropTop = a.cropTop;
+            data->adjust.cropBottom = a.cropBottom;
+            ShowImageValues(data->dlg, data->adjust);
+        });
+    }
+
     void ApplyImageControls(HWND dlg)
     {
-        auto* data = reinterpret_cast<ImageDialogData*>(GetWindowLongPtrW(dlg, DWLP_USER));
+        ImageDialogData* data = ImageData(dlg);
         if (!data)
             return;
-        data->adjust = ReadImageControls(dlg);
+        data->adjust = ReadImageControls(dlg, data->adjust);
         ShowImageValues(dlg, data->adjust);
         preview::SetImageAdjust(data->adjust);
     }
@@ -240,6 +272,7 @@ namespace
         case WM_INITDIALOG:
         {
             auto* data = reinterpret_cast<ImageDialogData*>(lp);
+            data->dlg = dlg;
             SetWindowLongPtrW(dlg, DWLP_USER, (LONG_PTR)data);
             for (const auto& sp : kSliders)
             {
@@ -251,13 +284,15 @@ namespace
             ComboAdd(dlg, IDC_ROTATION, L"90° a la derecha");
             ComboAdd(dlg, IDC_ROTATION, L"180°");
             ComboAdd(dlg, IDC_ROTATION, L"90° a la izquierda");
+            CheckDlgButton(dlg, IDC_CROP_SHOW, BST_CHECKED);
+            CheckDlgButton(dlg, IDC_CROP_ASPECT, BST_CHECKED);
             WriteImageControls(dlg, data->adjust);
 
             // La vista previa muestra los cambios en vivo.
-            if (preview::IsOpen())
-                preview::SetImageAdjust(data->adjust);
-            else
+            if (!preview::IsOpen())
                 preview::Show(GetParent(dlg), data->settings, CurrentGstBinDir());
+            preview::SetImageAdjust(data->adjust);
+            UpdateCropEditing(dlg);
             SetForegroundWindow(dlg);
             return TRUE;
         }
@@ -268,28 +303,39 @@ namespace
         {
             int id = LOWORD(wp);
             int code = HIWORD(wp);
+            ImageDialogData* data = ImageData(dlg);
             if ((id == IDC_ROTATION && code == CBN_SELCHANGE) || id == IDC_MIRROR)
             {
                 ApplyImageControls(dlg);
                 return TRUE;
             }
+            if (id == IDC_CROP_SHOW || id == IDC_CROP_ASPECT)
+            {
+                UpdateCropEditing(dlg);
+                return TRUE;
+            }
+            if (id == IDC_CROP_RESET)
+            {
+                data->adjust.cropLeft = data->adjust.cropRight = data->adjust.cropTop = data->adjust.cropBottom = 0;
+                ShowImageValues(dlg, data->adjust);
+                preview::SetImageAdjust(data->adjust);
+                return TRUE;
+            }
             if (id == IDC_IMG_RESET)
             {
-                WriteImageControls(dlg, rvc::ImageAdjust{});
-                ApplyImageControls(dlg);
+                data->adjust = rvc::ImageAdjust{};
+                WriteImageControls(dlg, data->adjust);
+                preview::SetImageAdjust(data->adjust);
                 return TRUE;
             }
-            if (id == IDOK)
+            if (id == IDOK || id == IDCANCEL)
             {
-                ApplyImageControls(dlg);
-                EndDialog(dlg, IDOK);
-                return TRUE;
-            }
-            if (id == IDCANCEL)
-            {
-                auto* data = reinterpret_cast<ImageDialogData*>(GetWindowLongPtrW(dlg, DWLP_USER));
-                preview::SetImageAdjust(data->original);
-                EndDialog(dlg, IDCANCEL);
+                if (id == IDOK)
+                    data->adjust = ReadImageControls(dlg, data->adjust);
+                // la vista previa vuelve a mostrar el resultado final
+                preview::SetCropEditing(false, false, nullptr);
+                preview::SetImageAdjust(id == IDOK ? data->adjust : data->original);
+                EndDialog(dlg, id);
                 return TRUE;
             }
             break;

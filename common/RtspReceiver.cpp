@@ -26,6 +26,14 @@ namespace rvc
         m_adjust = settings.image;
     }
 
+    bool RtspReceiver::GetSourceSize(int& width, int& height, double& pixelAspect) const
+    {
+        width = m_srcW;
+        height = m_srcH;
+        pixelAspect = (double)m_parN / m_parD;
+        return width > 0 && height > 0;
+    }
+
     void RtspReceiver::SetImageAdjust(const ImageAdjust& adjust)
     {
         std::lock_guard<std::mutex> lock(m_adjustLock);
@@ -83,6 +91,10 @@ namespace rvc
                     m_adjustChanged = false;
                 }
             }
+            m_parN = parN;
+            m_parD = parD;
+            m_srcW = w;
+            m_srcH = h;
             Nv12View view;
             view.y = map.data;
             view.uv = map.data + uvOffset;

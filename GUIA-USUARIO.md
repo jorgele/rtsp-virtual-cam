@@ -32,9 +32,12 @@ del fabricante).
 En la ventana de la cámara, pulse **Imagen...**. Se abre la vista previa y cada cambio se ve en
 el momento:
 
-- **Recorte**: cuánto sacar de cada borde (izquierda, derecha, arriba, abajo).
-- **Ojo de pez**: endereza las líneas que se ven curvas en los bordes. Súbalo hasta que las
-  paredes o los marcos de las puertas queden rectos.
+- **Recorte**: la vista previa muestra la imagen completa con un recuadro amarillo. Arrastre sus
+  esquinas o bordes para ajustarlo, o su centro para moverlo. Con **Mantener la proporción** el
+  recuadro conserva la forma de la imagen final y no aparecen bandas negras.
+- **Ojo de pez**: hacia la derecha endereza las líneas que se ven curvas en los bordes (súbalo
+  hasta que las paredes o los marcos de las puertas queden rectos); hacia la izquierda acentúa el
+  efecto. El recorte se aplica después de esta corrección, así que siempre queda recto.
 - **Zoom**: acerca la imagen. Por debajo de 100 % aleja y se ven los bordes negros.
 - **Brillo**, **Contraste** y **Saturación** (intensidad de los colores).
 - **Girar** y **Espejar**: por si la cámara está instalada de costado o al revés.

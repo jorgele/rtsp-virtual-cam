@@ -250,11 +250,11 @@ namespace rvc
     {
         auto clamp = [](int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); };
         ImageAdjust r = a;
-        r.cropLeft = clamp(a.cropLeft, 0, 45);
-        r.cropRight = clamp(a.cropRight, 0, 45);
-        r.cropTop = clamp(a.cropTop, 0, 45);
-        r.cropBottom = clamp(a.cropBottom, 0, 45);
-        r.fisheye = clamp(a.fisheye, 0, 100);
+        r.cropLeft = clamp(a.cropLeft, 0, 900);
+        r.cropRight = clamp(a.cropRight, 0, 950 - r.cropLeft);
+        r.cropTop = clamp(a.cropTop, 0, 900);
+        r.cropBottom = clamp(a.cropBottom, 0, 950 - r.cropTop);
+        r.fisheye = clamp(a.fisheye, -100, 100);
         r.zoom = clamp(a.zoom, 50, 300);
         r.brightness = clamp(a.brightness, -100, 100);
         r.contrast = clamp(a.contrast, -100, 100);

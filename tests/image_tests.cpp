@@ -3,6 +3,7 @@
 #include "../common/ImageProcessor.h"
 
 #include <cstdio>
+#include <algorithm>
 #include <cstdlib>
 #include <vector>
 
@@ -117,8 +118,8 @@ int main()
     }
     {
         rvc::ImageAdjust a;
-        a.cropLeft = 25;
-        a.cropRight = 25;
+        a.cropLeft = 250;
+        a.cropRight = 250;
         auto out = Run(img, 32, 36, a);
         Check("recorte de 25 % a cada lado", Matches(img, out, 32, 36,
             [](int x, int y, int& sx, int& sy) { sx = x + 16; sy = y; },
@@ -176,6 +177,32 @@ int main()
         Check("ojo de pez estira los bordes", ok);
     }
     {
+        // ojo de pez acentuado (negativo): el centro no cambia y las esquinas quedan negras
+        Image grad(64, 36);
+        rvc::ImageAdjust a;
+        a.fisheye = -100;
+        auto out = Run(grad, 64, 36, a);
+        auto plain = Run(grad, 64, 36, neutral);
+        bool ok = out[0] == 16 && out[(size_t)18 * 64 + 32] == plain[(size_t)18 * 64 + 32];
+        Check("ojo de pez acentuado", ok);
+    }
+    {
+        // el recorte es recto sobre la imagen corregida: con corrección y recorte no hay bordes negros
+        rvc::ImageAdjust a;
+        a.fisheye = 100;
+        a.cropLeft = a.cropRight = 100;
+        a.cropTop = a.cropBottom = 100;
+        Image flat(64, 36);
+        std::fill(flat.data.begin(), flat.data.begin() + 64 * 36, (uint8_t)100);
+        auto out = Run(flat, 64, 36, a);
+        bool ok = true;
+        for (int x = 0; x < 64; x++)
+            ok = ok && out[x] != 16 && out[(size_t)35 * 64 + x] != 16;
+        for (int y = 0; y < 36; y++)
+            ok = ok && out[(size_t)y * 64] != 16 && out[(size_t)y * 64 + 63] != 16;
+        Check("recorte recto después de corregir el ojo de pez", ok);
+    }
+    {
         // reducción grande (usa la imagen reducida a la mitad): una imagen lisa queda lisa
         Image flat(256, 144);
         std::fill(flat.data.begin(), flat.data.begin() + 256 * 144, (uint8_t)90);
@@ -194,12 +221,12 @@ int main()
     }
     {
         rvc::ImageAdjust bad;
-        bad.cropLeft = 90;
+        bad.cropLeft = 990;
         bad.zoom = 1000;
         bad.rotation = 45;
         bad.brightness = -500;
         auto c = rvc::ClampAdjust(bad);
-        Check("valores fuera de rango", c.cropLeft == 45 && c.zoom == 300 && c.rotation == 0 && c.brightness == -100);
+        Check("valores fuera de rango", c.cropLeft == 900 && c.zoom == 300 && c.rotation == 0 && c.brightness == -100);
     }
 
     std::printf(g_failures ? "FALLAS: %d\n" : "Todo OK\n", g_failures);
